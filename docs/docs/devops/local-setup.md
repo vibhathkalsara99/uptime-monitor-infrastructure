@@ -10,10 +10,10 @@ sidebar_position: 1
 
 | Tool | Version | Install |
 |---|---|---|
-| Node.js | v18+ | [nodejs.org](https://nodejs.org) |
+| Node.js | v20+ | [nodejs.org](https://nodejs.org) |
 | npm | v9+ | Bundled with Node.js |
 | Docker | Latest | [docker.com](https://docker.com) |
-| Docker Compose | V2 | Bundled with Docker Desktop |
+| Docker Compose | V2 | Bundled with Docker Desktop / Engine |
 | Git | Latest | [git-scm.com](https://git-scm.com) |
 
 ## Step 1: Clone the Repository
@@ -27,23 +27,22 @@ git checkout dev
 ## Step 2: Start the Database
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
-This starts a MongoDB instance at `mongodb://localhost:27017`.
+This starts MongoDB (`localhost:27017`) and Mongo Express (`http://localhost:8081`).
 
 ## Step 3: Configure Environment Variables
 
 ```bash
-cd backend
-cp .env.example .env
-# Edit .env with your values
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
 ```
 
 ## Step 4: Start the Backend
 
 ```bash
 cd backend
-npm install
+npm ci
 npm run dev
 # API running at http://localhost:5000
 ```
@@ -52,7 +51,7 @@ npm run dev
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 # Dashboard at http://localhost:5173
 ```

@@ -6,30 +6,18 @@ sidebar_position: 4
 
 # ⚙️ CI/CD Pipeline
 
-## Overview
-This project uses **GitHub Actions** for Continuous Integration and Continuous Deployment.
+## Current Workflows (Phase 1 Baseline)
 
-## Workflows
+### Deploy Documentation (`deploy-docs.yml`)
+- **Location:** `.github/workflows/deploy-docs.yml`
+- **Trigger:** Pushes to `dev` that modify files under `docs/**`, or manual `workflow_dispatch`.
+- **Steps:**
+  1. Checkout repository
+  2. Setup Node.js `20` (with npm cache on `docs/package-lock.json`)
+  3. Install documentation dependencies (`npm ci` in `docs/`)
+  4. Build Docusaurus site (`npm run build` in `docs/`)
+  5. Deploy `docs/build` to the `gh-pages` branch via `peaceiris/actions-gh-pages@v4`
 
-### 1. CI — Run Tests (`ci.yml`)
-**Trigger**: Every push and pull request to `dev` and `main`.
+## Planned Workflows (Future Phases)
 
-**Steps**:
-1. Checkout code
-2. Setup Node.js 18
-3. Install backend dependencies
-4. Run backend tests (`npm test`)
-5. Install frontend dependencies
-6. Run frontend tests (`npm test`)
-
-### 2. CD — Deploy Docs (`deploy-docs.yml`)
-**Trigger**: Every push to `dev`.
-
-**Steps**:
-1. Checkout code
-2. Setup Node.js 18
-3. Install docs dependencies
-4. Build Docusaurus site
-5. Deploy to GitHub Pages (`gh-pages` branch)
-
-> See [Deployment](/devops/deployment) for the production backend deployment setup.
+Application CI (automated backend/frontend linting, type-checking, unit/integration testing, Docker image builds) and AWS CD pipelines are intentionally **not yet implemented** in Phase 1 and will be introduced in later phases.
