@@ -1,0 +1,29 @@
+{
+  "id": "developer-guide/coding-standards",
+  "title": "Coding Standards",
+  "description": "Language",
+  "source": "@site/docs/developer-guide/coding-standards.md",
+  "sourceDirName": "developer-guide",
+  "slug": "/developer-guide/coding-standards",
+  "permalink": "/uptime-monitor-infrastructure/developer-guide/coding-standards",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/vibhathkalsara99/uptime-monitor-infrastructure/tree/dev/docs/docs/developer-guide/coding-standards.md",
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 2,
+  "frontMatter": {
+    "id": "coding-standards",
+    "title": "Coding Standards",
+    "sidebar_position": 2
+  },
+  "sidebar": "mainSidebar",
+  "previous": {
+    "title": "Contributing",
+    "permalink": "/uptime-monitor-infrastructure/developer-guide/contributing"
+  },
+  "next": {
+    "title": "Git Workflow",
+    "permalink": "/uptime-monitor-infrastructure/developer-guide/git-workflow"
+  }
+}

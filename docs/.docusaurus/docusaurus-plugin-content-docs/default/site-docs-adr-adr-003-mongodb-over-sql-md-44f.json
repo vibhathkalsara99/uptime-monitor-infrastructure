@@ -1,0 +1,29 @@
+{
+  "id": "adr/ADR-003-mongodb-over-sql",
+  "title": "ADR-003: MongoDB over SQL",
+  "description": "Date: 2026-09-01",
+  "source": "@site/docs/adr/ADR-003-mongodb-over-sql.md",
+  "sourceDirName": "adr",
+  "slug": "/adr/ADR-003-mongodb-over-sql",
+  "permalink": "/uptime-monitor-infrastructure/adr/ADR-003-mongodb-over-sql",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/vibhathkalsara99/uptime-monitor-infrastructure/tree/dev/docs/docs/adr/ADR-003-mongodb-over-sql.md",
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 4,
+  "frontMatter": {
+    "id": "ADR-003-mongodb-over-sql",
+    "title": "ADR-003: MongoDB over SQL",
+    "sidebar_position": 4
+  },
+  "sidebar": "mainSidebar",
+  "previous": {
+    "title": "ADR-002: Tech Stack Selection",
+    "permalink": "/uptime-monitor-infrastructure/adr/ADR-002-tech-stack-selection"
+  },
+  "next": {
+    "title": "ADR-004: Docker for Local Database",
+    "permalink": "/uptime-monitor-infrastructure/adr/ADR-004-docker-for-local-db"
+  }
+}

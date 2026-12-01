@@ -1,0 +1,29 @@
+{
+  "id": "project-overview/tech-stack",
+  "title": "Tech Stack",
+  "description": "Full Technology Breakdown",
+  "source": "@site/docs/project-overview/tech-stack.md",
+  "sourceDirName": "project-overview",
+  "slug": "/project-overview/tech-stack",
+  "permalink": "/uptime-monitor-infrastructure/project-overview/tech-stack",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/vibhathkalsara99/uptime-monitor-infrastructure/tree/dev/docs/docs/project-overview/tech-stack.md",
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 3,
+  "frontMatter": {
+    "id": "tech-stack",
+    "title": "Tech Stack",
+    "sidebar_position": 3
+  },
+  "sidebar": "mainSidebar",
+  "previous": {
+    "title": "Vision & Goals",
+    "permalink": "/uptime-monitor-infrastructure/project-overview/vision-and-goals"
+  },
+  "next": {
+    "title": "Project Timeline",
+    "permalink": "/uptime-monitor-infrastructure/project-overview/project-timeline"
+  }
+}

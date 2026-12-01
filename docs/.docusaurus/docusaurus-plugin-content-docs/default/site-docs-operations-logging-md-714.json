@@ -1,0 +1,29 @@
+{
+  "id": "operations/logging",
+  "title": "Logging",
+  "description": "📝 This section will be documented as operational practices are established.",
+  "source": "@site/docs/operations/logging.md",
+  "sourceDirName": "operations",
+  "slug": "/operations/logging",
+  "permalink": "/uptime-monitor-infrastructure/operations/logging",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/vibhathkalsara99/uptime-monitor-infrastructure/tree/dev/docs/docs/operations/logging.md",
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 1,
+  "frontMatter": {
+    "id": "logging",
+    "title": "Logging",
+    "sidebar_position": 1
+  },
+  "sidebar": "mainSidebar",
+  "previous": {
+    "title": "Monitoring & Alerts",
+    "permalink": "/uptime-monitor-infrastructure/operations/monitoring-and-alerts"
+  },
+  "next": {
+    "title": "Incident Response",
+    "permalink": "/uptime-monitor-infrastructure/operations/incident-response"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "id": "database/migrations",
+  "title": "Migrations",
+  "description": "📝 This section will be documented as the database evolves.",
+  "source": "@site/docs/database/migrations.md",
+  "sourceDirName": "database",
+  "slug": "/database/migrations",
+  "permalink": "/uptime-monitor-infrastructure/database/migrations",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/vibhathkalsara99/uptime-monitor-infrastructure/tree/dev/docs/docs/database/migrations.md",
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 1,
+  "frontMatter": {
+    "id": "migrations",
+    "title": "Migrations",
+    "sidebar_position": 1
+  },
+  "sidebar": "mainSidebar",
+  "previous": {
+    "title": "Data Seeding",
+    "permalink": "/uptime-monitor-infrastructure/database/data-seeding"
+  },
+  "next": {
+    "title": "Local Setup Guide",
+    "permalink": "/uptime-monitor-infrastructure/devops/local-setup"
+  }
+}

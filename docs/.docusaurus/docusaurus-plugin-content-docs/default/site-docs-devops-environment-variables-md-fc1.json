@@ -1,0 +1,29 @@
+{
+  "id": "devops/environment-variables",
+  "title": "Environment Variables",
+  "description": "Backend (backend/.env)",
+  "source": "@site/docs/devops/environment-variables.md",
+  "sourceDirName": "devops",
+  "slug": "/devops/environment-variables",
+  "permalink": "/uptime-monitor-infrastructure/devops/environment-variables",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/vibhathkalsara99/uptime-monitor-infrastructure/tree/dev/docs/docs/devops/environment-variables.md",
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 3,
+  "frontMatter": {
+    "id": "environment-variables",
+    "title": "Environment Variables",
+    "sidebar_position": 3
+  },
+  "sidebar": "mainSidebar",
+  "previous": {
+    "title": "Docker Guide",
+    "permalink": "/uptime-monitor-infrastructure/devops/docker"
+  },
+  "next": {
+    "title": "CI/CD Pipeline",
+    "permalink": "/uptime-monitor-infrastructure/devops/ci-cd-pipeline"
+  }
+}

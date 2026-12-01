@@ -1,0 +1,29 @@
+{
+  "id": "backend/services",
+  "title": "Services",
+  "description": "📝 This section is actively being documented as the backend is developed.",
+  "source": "@site/docs/backend/services.md",
+  "sourceDirName": "backend",
+  "slug": "/backend/services",
+  "permalink": "/uptime-monitor-infrastructure/backend/services",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/vibhathkalsara99/uptime-monitor-infrastructure/tree/dev/docs/docs/backend/services.md",
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 3,
+  "frontMatter": {
+    "id": "services",
+    "title": "Services",
+    "sidebar_position": 3
+  },
+  "sidebar": "mainSidebar",
+  "previous": {
+    "title": "Controllers",
+    "permalink": "/uptime-monitor-infrastructure/backend/controllers"
+  },
+  "next": {
+    "title": "Models",
+    "permalink": "/uptime-monitor-infrastructure/backend/models"
+  }
+}

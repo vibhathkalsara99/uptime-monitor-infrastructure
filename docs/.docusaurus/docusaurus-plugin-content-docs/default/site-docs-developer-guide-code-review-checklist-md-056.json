@@ -1,0 +1,29 @@
+{
+  "id": "developer-guide/code-review-checklist",
+  "title": "Code Review Checklist",
+  "description": "📝 This section will be populated as the project matures.",
+  "source": "@site/docs/developer-guide/code-review-checklist.md",
+  "sourceDirName": "developer-guide",
+  "slug": "/developer-guide/code-review-checklist",
+  "permalink": "/uptime-monitor-infrastructure/developer-guide/code-review-checklist",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/vibhathkalsara99/uptime-monitor-infrastructure/tree/dev/docs/docs/developer-guide/code-review-checklist.md",
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 1,
+  "frontMatter": {
+    "id": "code-review-checklist",
+    "title": "Code Review Checklist",
+    "sidebar_position": 1
+  },
+  "sidebar": "mainSidebar",
+  "previous": {
+    "title": "Git Workflow",
+    "permalink": "/uptime-monitor-infrastructure/developer-guide/git-workflow"
+  },
+  "next": {
+    "title": "Debugging Guide",
+    "permalink": "/uptime-monitor-infrastructure/developer-guide/debugging-guide"
+  }
+}

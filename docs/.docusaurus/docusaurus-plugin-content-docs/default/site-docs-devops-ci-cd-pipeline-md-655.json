@@ -1,0 +1,29 @@
+{
+  "id": "devops/ci-cd-pipeline",
+  "title": "CI/CD Pipeline",
+  "description": "Overview",
+  "source": "@site/docs/devops/ci-cd-pipeline.md",
+  "sourceDirName": "devops",
+  "slug": "/devops/ci-cd-pipeline",
+  "permalink": "/uptime-monitor-infrastructure/devops/ci-cd-pipeline",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/vibhathkalsara99/uptime-monitor-infrastructure/tree/dev/docs/docs/devops/ci-cd-pipeline.md",
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 4,
+  "frontMatter": {
+    "id": "ci-cd-pipeline",
+    "title": "CI/CD Pipeline",
+    "sidebar_position": 4
+  },
+  "sidebar": "mainSidebar",
+  "previous": {
+    "title": "Environment Variables",
+    "permalink": "/uptime-monitor-infrastructure/devops/environment-variables"
+  },
+  "next": {
+    "title": "Deployment Guide",
+    "permalink": "/uptime-monitor-infrastructure/devops/deployment"
+  }
+}

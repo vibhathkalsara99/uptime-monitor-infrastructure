@@ -1,0 +1,29 @@
+{
+  "id": "testing/e2e-tests",
+  "title": "E2E Tests",
+  "description": "📝 This section is updated as tests are written.",
+  "source": "@site/docs/testing/e2e-tests.md",
+  "sourceDirName": "testing",
+  "slug": "/testing/e2e-tests",
+  "permalink": "/uptime-monitor-infrastructure/testing/e2e-tests",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/vibhathkalsara99/uptime-monitor-infrastructure/tree/dev/docs/docs/testing/e2e-tests.md",
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 1,
+  "frontMatter": {
+    "id": "e2e-tests",
+    "title": "E2E Tests",
+    "sidebar_position": 1
+  },
+  "sidebar": "mainSidebar",
+  "previous": {
+    "title": "Integration Tests",
+    "permalink": "/uptime-monitor-infrastructure/testing/integration-tests"
+  },
+  "next": {
+    "title": "Coverage Report",
+    "permalink": "/uptime-monitor-infrastructure/testing/test-coverage-report"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "id": "backend/routes",
+  "title": "Routes",
+  "description": "📝 This section is actively being documented as the backend is developed.",
+  "source": "@site/docs/backend/routes.md",
+  "sourceDirName": "backend",
+  "slug": "/backend/routes",
+  "permalink": "/uptime-monitor-infrastructure/backend/routes",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/vibhathkalsara99/uptime-monitor-infrastructure/tree/dev/docs/docs/backend/routes.md",
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 5,
+  "frontMatter": {
+    "id": "routes",
+    "title": "Routes",
+    "sidebar_position": 5
+  },
+  "sidebar": "mainSidebar",
+  "previous": {
+    "title": "Models",
+    "permalink": "/uptime-monitor-infrastructure/backend/models"
+  },
+  "next": {
+    "title": "Utilities",
+    "permalink": "/uptime-monitor-infrastructure/backend/utils"
+  }
+}

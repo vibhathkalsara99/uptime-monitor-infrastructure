@@ -1,0 +1,29 @@
+{
+  "id": "backend/server-setup",
+  "title": "Server Setup",
+  "description": "📝 This section is actively being documented as the backend is developed.",
+  "source": "@site/docs/backend/server-setup.md",
+  "sourceDirName": "backend",
+  "slug": "/backend/server-setup",
+  "permalink": "/uptime-monitor-infrastructure/backend/server-setup",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/vibhathkalsara99/uptime-monitor-infrastructure/tree/dev/docs/docs/backend/server-setup.md",
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 1,
+  "frontMatter": {
+    "id": "server-setup",
+    "title": "Server Setup",
+    "sidebar_position": 1
+  },
+  "sidebar": "mainSidebar",
+  "previous": {
+    "title": "Styling Guide",
+    "permalink": "/uptime-monitor-infrastructure/frontend/styling-guide"
+  },
+  "next": {
+    "title": "Controllers",
+    "permalink": "/uptime-monitor-infrastructure/backend/controllers"
+  }
+}

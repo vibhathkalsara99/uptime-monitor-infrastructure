@@ -1,0 +1,29 @@
+{
+  "id": "database/indexing-strategy",
+  "title": "Indexing Strategy",
+  "description": "📝 This section will be documented as the database evolves.",
+  "source": "@site/docs/database/indexing-strategy.md",
+  "sourceDirName": "database",
+  "slug": "/database/indexing-strategy",
+  "permalink": "/uptime-monitor-infrastructure/database/indexing-strategy",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/vibhathkalsara99/uptime-monitor-infrastructure/tree/dev/docs/docs/database/indexing-strategy.md",
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 1,
+  "frontMatter": {
+    "id": "indexing-strategy",
+    "title": "Indexing Strategy",
+    "sidebar_position": 1
+  },
+  "sidebar": "mainSidebar",
+  "previous": {
+    "title": "Schema Design",
+    "permalink": "/uptime-monitor-infrastructure/database/schema-design"
+  },
+  "next": {
+    "title": "Data Seeding",
+    "permalink": "/uptime-monitor-infrastructure/database/data-seeding"
+  }
+}

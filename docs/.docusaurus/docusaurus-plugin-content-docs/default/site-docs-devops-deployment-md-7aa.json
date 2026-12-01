@@ -1,0 +1,29 @@
+{
+  "id": "devops/deployment",
+  "title": "Deployment Guide",
+  "description": "Backend — Render",
+  "source": "@site/docs/devops/deployment.md",
+  "sourceDirName": "devops",
+  "slug": "/devops/deployment",
+  "permalink": "/uptime-monitor-infrastructure/devops/deployment",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/vibhathkalsara99/uptime-monitor-infrastructure/tree/dev/docs/docs/devops/deployment.md",
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 5,
+  "frontMatter": {
+    "id": "deployment",
+    "title": "Deployment Guide",
+    "sidebar_position": 5
+  },
+  "sidebar": "mainSidebar",
+  "previous": {
+    "title": "CI/CD Pipeline",
+    "permalink": "/uptime-monitor-infrastructure/devops/ci-cd-pipeline"
+  },
+  "next": {
+    "title": "Testing Strategy",
+    "permalink": "/uptime-monitor-infrastructure/testing/testing-strategy"
+  }
+}

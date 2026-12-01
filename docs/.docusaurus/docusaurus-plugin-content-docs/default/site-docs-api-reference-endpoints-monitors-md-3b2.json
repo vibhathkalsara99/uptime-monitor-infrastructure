@@ -1,0 +1,29 @@
+{
+  "id": "api-reference/endpoints/monitors",
+  "title": "Monitors API",
+  "description": "Base path: /api/monitors",
+  "source": "@site/docs/api-reference/endpoints/monitors.md",
+  "sourceDirName": "api-reference/endpoints",
+  "slug": "/api-reference/endpoints/monitors",
+  "permalink": "/uptime-monitor-infrastructure/api-reference/endpoints/monitors",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/vibhathkalsara99/uptime-monitor-infrastructure/tree/dev/docs/docs/api-reference/endpoints/monitors.md",
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 1,
+  "frontMatter": {
+    "id": "monitors",
+    "title": "Monitors API",
+    "sidebar_position": 1
+  },
+  "sidebar": "mainSidebar",
+  "previous": {
+    "title": "Authentication",
+    "permalink": "/uptime-monitor-infrastructure/api-reference/authentication"
+  },
+  "next": {
+    "title": "Health Checks API",
+    "permalink": "/uptime-monitor-infrastructure/api-reference/endpoints/health-checks"
+  }
+}

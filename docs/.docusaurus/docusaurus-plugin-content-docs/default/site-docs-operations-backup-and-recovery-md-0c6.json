@@ -1,0 +1,29 @@
+{
+  "id": "operations/backup-and-recovery",
+  "title": "Backup & Recovery",
+  "description": "📝 This section will be documented as operational practices are established.",
+  "source": "@site/docs/operations/backup-and-recovery.md",
+  "sourceDirName": "operations",
+  "slug": "/operations/backup-and-recovery",
+  "permalink": "/uptime-monitor-infrastructure/operations/backup-and-recovery",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/vibhathkalsara99/uptime-monitor-infrastructure/tree/dev/docs/docs/operations/backup-and-recovery.md",
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 1,
+  "frontMatter": {
+    "id": "backup-and-recovery",
+    "title": "Backup & Recovery",
+    "sidebar_position": 1
+  },
+  "sidebar": "mainSidebar",
+  "previous": {
+    "title": "Incident Response",
+    "permalink": "/uptime-monitor-infrastructure/operations/incident-response"
+  },
+  "next": {
+    "title": "Contributing",
+    "permalink": "/uptime-monitor-infrastructure/developer-guide/contributing"
+  }
+}

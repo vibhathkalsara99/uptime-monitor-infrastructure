@@ -1,0 +1,29 @@
+{
+  "id": "security/data-protection",
+  "title": "Data Protection",
+  "description": "📝 This section will be documented as security measures are implemented.",
+  "source": "@site/docs/security/data-protection.md",
+  "sourceDirName": "security",
+  "slug": "/security/data-protection",
+  "permalink": "/uptime-monitor-infrastructure/security/data-protection",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/vibhathkalsara99/uptime-monitor-infrastructure/tree/dev/docs/docs/security/data-protection.md",
+  "tags": [],
+  "version": "current",
+  "sidebarPosition": 1,
+  "frontMatter": {
+    "id": "data-protection",
+    "title": "Data Protection",
+    "sidebar_position": 1
+  },
+  "sidebar": "mainSidebar",
+  "previous": {
+    "title": "Authentication",
+    "permalink": "/uptime-monitor-infrastructure/security/authentication"
+  },
+  "next": {
+    "title": "Dependency Audit",
+    "permalink": "/uptime-monitor-infrastructure/security/dependency-audit"
+  }
+}
