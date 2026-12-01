@@ -246,7 +246,9 @@ const App: FC = () => {
                 />
               </svg>
             </div>
-            <h3 style={{ fontSize: '1.25rem', color: '#ffffff' }}>No Monitored Endpoints Found</h3>
+            <h3 style={{ fontSize: '1.25rem', color: 'var(--text-primary)' }}>
+              No Monitored Endpoints Found
+            </h3>
             <p style={{ color: 'var(--text-secondary)', maxWidth: '40ch' }}>
               {searchQuery
                 ? 'No monitors matched your search query.'

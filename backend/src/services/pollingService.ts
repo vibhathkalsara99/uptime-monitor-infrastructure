@@ -13,10 +13,10 @@ export const pingMonitor = async (monitor: IMonitorDocument): Promise<void> => {
   let isUp = false;
   let errorMessage: string | undefined;
 
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), monitor.timeoutMs);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), monitor.timeoutMs);
 
+  try {
     const response = await fetch(monitor.url, {
       method: 'GET',
       signal: controller.signal,
@@ -25,7 +25,6 @@ export const pingMonitor = async (monitor: IMonitorDocument): Promise<void> => {
       },
     });
 
-    clearTimeout(timeoutId);
     const endTime = performance.now();
     const responseTimeMs = Math.round(endTime - startTime);
 
@@ -55,6 +54,8 @@ export const pingMonitor = async (monitor: IMonitorDocument): Promise<void> => {
     }
 
     await recordPingAndStatus(monitor, statusCode, responseTimeMs, isUp, errorMessage);
+  } finally {
+    clearTimeout(timeoutId);
   }
 };
 

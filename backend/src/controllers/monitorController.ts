@@ -134,7 +134,8 @@ export const getMonitorById = async (req: Request, res: Response): Promise<void>
 export const getMonitorLogs = async (req: Request, res: Response): Promise<void> => {
   const id = req.params.id;
   const limitParam = typeof req.query.limit === 'string' ? req.query.limit : '50';
-  const limit = Math.min(parseInt(limitParam, 10), 500);
+  const parsedLimit = parseInt(limitParam, 10);
+  const limit = Number.isNaN(parsedLimit) ? 50 : Math.min(Math.max(parsedLimit, 1), 500);
 
   if (!isValidObjectId(id)) {
     res.status(400).json({

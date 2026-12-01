@@ -52,6 +52,14 @@ app.use((_req: Request, res: Response) => {
 // ─────────────────────────────────────────────────────────────
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+  if (err.name === 'ValidationError' || err.name === 'CastError') {
+    res.status(400).json({
+      status: 'error',
+      message: err.message,
+    });
+    return;
+  }
+
   console.error(`[ERROR] ${err.message}`);
   res.status(500).json({
     status: 'error',

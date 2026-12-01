@@ -58,8 +58,8 @@ export const AddEditModal: FC<AddEditModalProps> = ({ isOpen, onClose, onSave, i
         intervalMinutes: Number(intervalMinutes),
         expectedStatusCode: Number(expectedStatusCode),
         timeoutMs: Number(timeoutMs),
-        webhookUrl: webhookUrl.trim() || undefined,
-        alertEmail: alertEmail.trim() || undefined,
+        webhookUrl: webhookUrl.trim(),
+        alertEmail: alertEmail.trim(),
       });
       onClose();
     } catch (err: unknown) {
