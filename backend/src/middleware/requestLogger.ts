@@ -29,4 +29,3 @@ export const createRequestLogger = (log: Logger = logger): RequestHandler => {
     next();
   };
 };
-

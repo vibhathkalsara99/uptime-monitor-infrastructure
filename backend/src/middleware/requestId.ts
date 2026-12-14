@@ -24,4 +24,3 @@ export const requestIdMiddleware: RequestHandler = (
 
   next();
 };
-

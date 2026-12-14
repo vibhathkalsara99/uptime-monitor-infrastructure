@@ -151,4 +151,3 @@ export const createLogger = (options: CreateLoggerOptions = {}): Logger => {
 };
 
 export const logger: Logger = createLogger({ service: 'nexpulse-api' });
-

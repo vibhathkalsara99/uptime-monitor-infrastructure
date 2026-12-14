@@ -1,87 +1,115 @@
 import 'dotenv/config';
-import express, { type Application, type NextFunction, type Request, type Response } from 'express';
-import cors from 'cors';
-import helmet from 'helmet';
-import morgan from 'morgan';
-import { connectDatabase } from './config/database';
-import monitorRoutes from './routes/monitorRoutes';
-import { startPollingEngine } from './services/pollingService';
+import type { Server } from 'node:http';
+import { createApp } from './app';
+import { connectDatabase, disconnectDatabase } from './config/database';
+import { loadEnvConfig } from './config/env';
+import { startPollingEngine, stopPollingEngine } from './services/pollingService';
+import { logger, type Logger } from './utils/logger';
 
-// ─────────────────────────────────────────────────────────────
-// App Initialization
-// ─────────────────────────────────────────────────────────────
-const app: Application = express();
-const PORT: number = parseInt(process.env.PORT ?? '5000', 10);
-const NODE_ENV: string = process.env.NODE_ENV ?? 'development';
+export interface ShutdownDependencies {
+  readonly server: Pick<Server, 'close'>;
+  readonly stopBackgroundWork: () => void | Promise<void>;
+  readonly disconnectDb: () => Promise<void>;
+  readonly logger: Logger;
+  readonly timeoutMs: number;
+  readonly exit: (code: number) => void;
+}
 
-// ─────────────────────────────────────────────────────────────
-// Global Middleware
-// ─────────────────────────────────────────────────────────────
-app.use(helmet()); // Security headers
-app.use(cors({ origin: process.env.CORS_ORIGIN ?? '*' }));
-app.use(express.json({ limit: '10kb' })); // Body parser (JSON)
-app.use(express.urlencoded({ extended: true, limit: '10kb' }));
-app.use(morgan(NODE_ENV === 'production' ? 'combined' : 'dev'));
-
-// ─────────────────────────────────────────────────────────────
-// Routes
-// ─────────────────────────────────────────────────────────────
-app.get('/health', (_req: Request, res: Response) => {
-  res.status(200).json({
-    status: 'ok',
-    message: 'Uptime Monitor API is running',
-    environment: NODE_ENV,
-    timestamp: new Date().toISOString(),
-  });
-});
-
-app.use('/api/monitors', monitorRoutes);
-
-// ─────────────────────────────────────────────────────────────
-// 404 Handler — Unknown Routes
-// ─────────────────────────────────────────────────────────────
-app.use((_req: Request, res: Response) => {
-  res.status(404).json({
-    status: 'error',
-    message: 'Route not found',
-  });
-});
-
-// ─────────────────────────────────────────────────────────────
-// Global Error Handler
-// ─────────────────────────────────────────────────────────────
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-  if (err.name === 'ValidationError' || err.name === 'CastError') {
-    res.status(400).json({
-      status: 'error',
-      message: err.message,
+const closeHttpServer = (server: Pick<Server, 'close'>): Promise<void> => {
+  return new Promise((resolve, reject) => {
+    server.close((err?: Error) => {
+      if (err) {
+        reject(err);
+        return;
+      }
+      resolve();
     });
-    return;
-  }
-
-  console.error(`[ERROR] ${err.message}`);
-  res.status(500).json({
-    status: 'error',
-    message: NODE_ENV === 'production' ? 'Internal Server Error' : err.message,
   });
-});
+};
 
-const startServer = async (): Promise<void> => {
+export const createShutdownHandler = (
+  deps: ShutdownDependencies,
+): ((signal: string) => Promise<void>) => {
+  let isShuttingDown = false;
+
+  return async (signal: string): Promise<void> => {
+    if (isShuttingDown) {
+      deps.logger.warn('Shutdown already in progress; ignoring duplicate signal', { signal });
+      return;
+    }
+    isShuttingDown = true;
+
+    deps.logger.info('Graceful shutdown initiated', { signal, timeoutMs: deps.timeoutMs });
+
+    let timedOut = false;
+    const forceExitTimer = setTimeout(() => {
+      timedOut = true;
+      deps.logger.error('Graceful shutdown timed out; forcing process exit', {
+        signal,
+        timeoutMs: deps.timeoutMs,
+      });
+      deps.exit(1);
+    }, deps.timeoutMs);
+    forceExitTimer.unref();
+
+    try {
+      await closeHttpServer(deps.server);
+      await deps.stopBackgroundWork();
+      await deps.disconnectDb();
+
+      clearTimeout(forceExitTimer);
+      if (!timedOut) {
+        deps.logger.info('Graceful shutdown completed cleanly', { signal });
+        deps.exit(0);
+      }
+    } catch (error: unknown) {
+      clearTimeout(forceExitTimer);
+      if (!timedOut) {
+        deps.logger.error('Error during graceful shutdown', { signal, error });
+        deps.exit(1);
+      }
+    }
+  };
+};
+
+export const startServer = async (): Promise<Server> => {
   try {
-    await connectDatabase();
+    const config = loadEnvConfig(process.env);
+    await connectDatabase(config.mongoUri);
 
-    // Start background polling engine after DB connection
+    // Start background polling engine after DB connection (moved to worker.ts in Phase 2)
     startPollingEngine();
 
-    app.listen(PORT, () => {
-      console.log(`\n🚀  Server running in [${NODE_ENV}] mode`);
-      console.log(`📡  Listening on http://localhost:${PORT}`);
-      console.log(`❤️   Health check: http://localhost:${PORT}/health\n`);
+    const app = createApp({ envConfig: config, logger });
+    const server = app.listen(config.port, () => {
+      logger.info('NexPulse API server started', {
+        environment: config.nodeEnv,
+        port: config.port,
+        corsOrigins: config.corsOrigins,
+      });
     });
+
+    const handleShutdown = createShutdownHandler({
+      server,
+      stopBackgroundWork: stopPollingEngine,
+      disconnectDb: disconnectDatabase,
+      logger,
+      timeoutMs: config.shutdownTimeoutMs,
+      exit: (code: number) => {
+        process.exit(code);
+      },
+    });
+
+    process.on('SIGINT', () => {
+      void handleShutdown('SIGINT');
+    });
+    process.on('SIGTERM', () => {
+      void handleShutdown('SIGTERM');
+    });
+
+    return server;
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Unknown startup error';
-    console.error(`[FATAL] ${message}`);
+    logger.error('Fatal startup error', { error });
     process.exit(1);
   }
 };
@@ -89,5 +117,3 @@ const startServer = async (): Promise<void> => {
 if (process.env.NODE_ENV !== 'test') {
   void startServer();
 }
-
-export default app;

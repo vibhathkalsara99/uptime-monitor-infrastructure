@@ -140,4 +140,3 @@ describe('Structured JSON Logger', () => {
     expect(parsed.payload.self).toBe('[Circular]');
   });
 });
-
