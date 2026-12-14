@@ -61,4 +61,3 @@ describe('ConfirmModal Component', () => {
     expect(screen.getByRole('button', { name: /cancel/i })).toBeDisabled();
   });
 });
-

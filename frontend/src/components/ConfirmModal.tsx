@@ -111,4 +111,3 @@ export const ConfirmModal: FC<ConfirmModalProps> = ({
     </div>
   );
 };
-

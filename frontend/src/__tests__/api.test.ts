@@ -135,4 +135,3 @@ describe('Frontend API Service', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
 });
-

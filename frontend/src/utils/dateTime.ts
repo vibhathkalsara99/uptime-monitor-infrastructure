@@ -56,4 +56,3 @@ export const formatLatency = (ms?: number): string => {
   }
   return `${Math.round(ms)}ms`;
 };
-

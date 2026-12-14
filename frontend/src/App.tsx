@@ -1,11 +1,20 @@
 import { useState, useEffect, useCallback, type FC } from 'react';
-import type { IMonitor, ISystemSummary } from './types/monitor';
+import type { IMonitor, IPaginationMetadata, ISystemSummary } from './types/monitor';
 import { fetchMonitors, createMonitor, updateMonitor, deleteMonitor } from './services/api';
 import { Navbar } from './components/Navbar';
 import { SummaryBar } from './components/SummaryBar';
 import { MonitorCard } from './components/MonitorCard';
 import { AddEditModal } from './components/AddEditModal';
 import { LogsModal } from './components/LogsModal';
+import { ConfirmModal } from './components/ConfirmModal';
+import { PaginationControls } from './components/PaginationControls';
+
+interface ToastFeedback {
+  type: 'success' | 'error';
+  message: string;
+}
+
+const MONITORS_PAGE_SIZE = 12;
 
 const App: FC = () => {
   const [monitors, setMonitors] = useState<IMonitor[]>([]);
@@ -16,21 +25,26 @@ const App: FC = () => {
     downMonitors: 0,
     overallUptimePercentage: 100,
   });
+  const [pagination, setPagination] = useState<IPaginationMetadata | null>(null);
+  const [page, setPage] = useState(1);
 
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastFeedback | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterStatus, setFilterStatus] = useState<'ALL' | 'UP' | 'DOWN'>('ALL');
+  const [filterStatus, setFilterStatus] = useState<'ALL' | 'UP' | 'DOWN' | 'UNKNOWN'>('ALL');
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingMonitor, setEditingMonitor] = useState<IMonitor | null>(null);
   const [logsMonitor, setLogsMonitor] = useState<IMonitor | null>(null);
+  const [deletingTarget, setDeletingTarget] = useState<{ id: string; name: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     const saved = localStorage.getItem('theme');
-    return (saved as 'light' | 'dark') || 'dark';
+    return saved === 'light' || saved === 'dark' ? saved : 'dark';
   });
 
   useEffect(() => {
@@ -38,73 +52,100 @@ const App: FC = () => {
     localStorage.setItem('theme', theme);
   }, [theme]);
 
+  useEffect(() => {
+    if (!toast) {
+      return;
+    }
+    const timer = setTimeout(() => setToast(null), 4500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
 
-  const loadData = useCallback(async (isSilent = false) => {
-    try {
-      if (!isSilent) setLoading(true);
-      setIsRefreshing(true);
-      setError(null);
-
-      const res = await fetchMonitors();
-      setMonitors(res.data);
-      setSummary(res.summary);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to connect to Uptime API';
-      setError(msg);
-    } finally {
-      setLoading(false);
-      setIsRefreshing(false);
-    }
+  const showToast = useCallback((type: 'success' | 'error', message: string) => {
+    setToast({ type, message });
   }, []);
 
-  // Initial load
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
+  const loadData = useCallback(
+    async (isSilent = false, targetPage = page) => {
+      try {
+        if (!isSilent) {
+          setLoading(true);
+        }
+        setIsRefreshing(true);
+        setError(null);
 
-  // Auto-refresh interval ticker (every 10 seconds)
+        const res = await fetchMonitors({ page: targetPage, limit: MONITORS_PAGE_SIZE });
+        setMonitors(res.data);
+        setSummary(res.summary);
+        setPagination(res.pagination ?? null);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Failed to connect to NexPulse API';
+        setError(msg);
+      } finally {
+        setLoading(false);
+        setIsRefreshing(false);
+      }
+    },
+    [page],
+  );
+
+  // Initial & page-change load
+  useEffect(() => {
+    void loadData(false, page);
+  }, [loadData, page]);
+
+  // Auto-refresh dashboard every 10 seconds
   useEffect(() => {
     const timer = setInterval(() => {
-      void loadData(true);
+      void loadData(true, page);
     }, 10000);
     return () => clearInterval(timer);
-  }, [loadData]);
+  }, [loadData, page]);
 
   const handleSaveMonitor = async (data: Partial<IMonitor>) => {
     if (editingMonitor) {
       await updateMonitor(editingMonitor._id, data);
+      showToast('success', `Updated monitor "${data.name ?? editingMonitor.name}".`);
     } else {
       await createMonitor(data);
+      showToast('success', `Created monitor "${data.name ?? 'endpoint'}".`);
     }
-    void loadData(true);
+    void loadData(true, page);
   };
 
-  const handleDeleteMonitor = async (id: string, name: string) => {
-    if (
-      window.confirm(
-        `Are you sure you want to delete '${name}' monitor and all its historical logs?`,
-      )
-    ) {
-      try {
-        await deleteMonitor(id);
-        void loadData(true);
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : 'Failed to delete monitor';
-        alert(msg);
-      }
+  const handleConfirmDelete = async () => {
+    if (!deletingTarget) {
+      return;
+    }
+    try {
+      setIsDeleting(true);
+      await deleteMonitor(deletingTarget.id);
+      showToast('success', `Deleted monitor "${deletingTarget.name}" and its check history.`);
+      setDeletingTarget(null);
+      void loadData(true, page);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to delete monitor';
+      showToast('error', msg);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
   const handleToggleActive = async (monitor: IMonitor) => {
     try {
-      await updateMonitor(monitor._id, { isActive: !monitor.isActive });
-      void loadData(true);
+      const nextActive = !monitor.isActive;
+      await updateMonitor(monitor._id, { isActive: nextActive });
+      showToast(
+        'success',
+        `${nextActive ? 'Resumed' : 'Paused'} scheduled checks for "${monitor.name}".`,
+      );
+      void loadData(true, page);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to update monitor state';
-      alert(msg);
+      showToast('error', msg);
     }
   };
 
@@ -118,20 +159,43 @@ const App: FC = () => {
 
   return (
     <>
-      <div className="app-bg-glow" />
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+
+      <div className="app-bg-glow" aria-hidden="true" />
 
       <Navbar
         onOpenAddModal={() => {
           setEditingMonitor(null);
           setIsAddModalOpen(true);
         }}
-        onRefresh={() => loadData(false)}
+        onRefresh={() => void loadData(false, page)}
         isRefreshing={isRefreshing}
         theme={theme}
         onToggleTheme={toggleTheme}
       />
 
-      <main className="main-content">
+      <main id="main-content" className="main-content">
+        {/* Status Toast Feedback */}
+        {toast && (
+          <div
+            role={toast.type === 'error' ? 'alert' : 'status'}
+            aria-live="polite"
+            className={`toast-banner ${toast.type}`}
+          >
+            <span>{toast.message}</span>
+            <button
+              type="button"
+              className="btn-icon"
+              onClick={() => setToast(null)}
+              aria-label="Dismiss notification"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
         {/* Hero Section */}
         <div className="hero-banner">
           <div className="pill-category">✨ Periodic Endpoint Health Monitoring</div>
@@ -163,45 +227,69 @@ const App: FC = () => {
             </span>
           </h2>
 
-          <div className="search-filter-bar">
+          <div className="search-filter-bar" role="search">
             <input
-              type="text"
+              type="search"
               className="search-input"
+              aria-label="Search monitors by name or URL"
               placeholder="Search by name or URL..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
 
-            <button
-              type="button"
-              className={`btn-secondary ${filterStatus === 'ALL' ? 'active' : ''}`}
-              style={{ padding: '0.5rem 0.85rem', fontSize: '0.8rem' }}
-              onClick={() => setFilterStatus('ALL')}
-            >
-              All
-            </button>
-            <button
-              type="button"
-              className={`btn-secondary ${filterStatus === 'UP' ? 'active' : ''}`}
-              style={{ padding: '0.5rem 0.85rem', fontSize: '0.8rem', color: 'var(--status-up)' }}
-              onClick={() => setFilterStatus('UP')}
-            >
-              Healthy
-            </button>
-            <button
-              type="button"
-              className={`btn-secondary ${filterStatus === 'DOWN' ? 'active' : ''}`}
-              style={{ padding: '0.5rem 0.85rem', fontSize: '0.8rem', color: 'var(--status-down)' }}
-              onClick={() => setFilterStatus('DOWN')}
-            >
-              Outages
-            </button>
+            <div className="filter-group" role="group" aria-label="Filter monitors by status">
+              <button
+                type="button"
+                className={`btn-secondary ${filterStatus === 'ALL' ? 'active' : ''}`}
+                aria-pressed={filterStatus === 'ALL'}
+                style={{ padding: '0.5rem 0.85rem', fontSize: '0.8rem' }}
+                onClick={() => setFilterStatus('ALL')}
+              >
+                All
+              </button>
+              <button
+                type="button"
+                className={`btn-secondary ${filterStatus === 'UP' ? 'active' : ''}`}
+                aria-pressed={filterStatus === 'UP'}
+                style={{ padding: '0.5rem 0.85rem', fontSize: '0.8rem', color: 'var(--status-up)' }}
+                onClick={() => setFilterStatus('UP')}
+              >
+                Healthy
+              </button>
+              <button
+                type="button"
+                className={`btn-secondary ${filterStatus === 'DOWN' ? 'active' : ''}`}
+                aria-pressed={filterStatus === 'DOWN'}
+                style={{
+                  padding: '0.5rem 0.85rem',
+                  fontSize: '0.8rem',
+                  color: 'var(--status-down)',
+                }}
+                onClick={() => setFilterStatus('DOWN')}
+              >
+                Outages
+              </button>
+              <button
+                type="button"
+                className={`btn-secondary ${filterStatus === 'UNKNOWN' ? 'active' : ''}`}
+                aria-pressed={filterStatus === 'UNKNOWN'}
+                style={{
+                  padding: '0.5rem 0.85rem',
+                  fontSize: '0.8rem',
+                  color: 'var(--status-unknown)',
+                }}
+                onClick={() => setFilterStatus('UNKNOWN')}
+              >
+                Pending
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Error Alert */}
         {error && (
           <div
+            role="alert"
             style={{
               background: 'rgba(255, 51, 102, 0.12)',
               border: '1px solid rgba(255, 51, 102, 0.3)',
@@ -211,6 +299,8 @@ const App: FC = () => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
+              gap: '1rem',
+              flexWrap: 'wrap',
             }}
           >
             <span>⚠️ {error}</span>
@@ -218,7 +308,7 @@ const App: FC = () => {
               type="button"
               className="btn-secondary"
               style={{ padding: '0.3rem 0.7rem', fontSize: '0.8rem' }}
-              onClick={() => loadData(false)}
+              onClick={() => void loadData(false, page)}
             >
               Retry Connection
             </button>
@@ -227,7 +317,7 @@ const App: FC = () => {
 
         {/* Loading State */}
         {loading && (
-          <div className="empty-state">
+          <div className="empty-state" aria-busy="true">
             <div className="pulse-dot" style={{ width: '20px', height: '20px' }} />
             <p style={{ color: 'var(--text-secondary)' }}>Loading monitored endpoints...</p>
           </div>
@@ -236,7 +326,7 @@ const App: FC = () => {
         {/* Empty State */}
         {!loading && filteredMonitors.length === 0 && (
           <div className="empty-state">
-            <div className="empty-icon">
+            <div className="empty-icon" aria-hidden="true">
               <svg width="32" height="32" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
                   strokeLinecap="round"
@@ -250,8 +340,8 @@ const App: FC = () => {
               No Monitored Endpoints Found
             </h3>
             <p style={{ color: 'var(--text-secondary)', maxWidth: '40ch' }}>
-              {searchQuery
-                ? 'No monitors matched your search query.'
+              {searchQuery || filterStatus !== 'ALL'
+                ? 'No monitors matched your current search or filter criteria.'
                 : 'Start tracking your server APIs, web applications, and microservices with scheduled HTTP checks.'}
             </p>
             <button
@@ -279,12 +369,21 @@ const App: FC = () => {
                   setEditingMonitor(m);
                   setIsAddModalOpen(true);
                 }}
-                onDelete={handleDeleteMonitor}
+                onDelete={(id, name) => setDeletingTarget({ id, name })}
                 onViewLogs={(m) => setLogsMonitor(m)}
                 onToggleActive={handleToggleActive}
               />
             ))}
           </div>
+        )}
+
+        {!loading && pagination && (
+          <PaginationControls
+            pagination={pagination}
+            onPageChange={(nextPage) => setPage(nextPage)}
+            isLoading={isRefreshing}
+            ariaLabel="Monitors pagination"
+          />
         )}
       </main>
 
@@ -299,11 +398,31 @@ const App: FC = () => {
         initialData={editingMonitor}
       />
 
-      {/* Time-Series Logs & SLA Analytics Modal */}
+      {/* Check History & Response-Time Modal */}
       <LogsModal
         isOpen={Boolean(logsMonitor)}
         onClose={() => setLogsMonitor(null)}
         monitor={logsMonitor}
+      />
+
+      {/* Accessible Delete Confirmation Modal */}
+      <ConfirmModal
+        isOpen={Boolean(deletingTarget)}
+        title="Delete Monitor"
+        message={
+          deletingTarget
+            ? `Are you sure you want to delete "${deletingTarget.name}" and all of its recorded check history? This action cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete Monitor"
+        isDanger={true}
+        isSubmitting={isDeleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => {
+          if (!isDeleting) {
+            setDeletingTarget(null);
+          }
+        }}
       />
     </>
   );

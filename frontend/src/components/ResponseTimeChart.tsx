@@ -75,4 +75,3 @@ export const ResponseTimeChart: FC<ResponseTimeChartProps> = ({ logs }) => {
     </div>
   );
 };
-

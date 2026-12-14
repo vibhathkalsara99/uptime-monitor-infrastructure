@@ -1,5 +1,6 @@
 import type { FC } from 'react';
 import type { IMonitor } from '../types/monitor';
+import { formatDateTime, formatLatency, formatRelativeTime } from '../utils/dateTime';
 
 interface MonitorCardProps {
   monitor: IMonitor;
@@ -27,14 +28,8 @@ export const MonitorCard: FC<MonitorCardProps> = ({
     }
   };
 
-  const formatLastChecked = (timestamp?: string) => {
-    if (!timestamp) return 'Never checked';
-    const date = new Date(timestamp);
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  };
-
   return (
-    <div className={`monitor-card ${!monitor.isActive ? 'paused' : ''}`}>
+    <article className={`monitor-card ${!monitor.isActive ? 'paused' : ''}`}>
       <div className="monitor-card-header">
         <div className="monitor-info">
           <h3 className="monitor-name">{monitor.name}</h3>
@@ -78,10 +73,32 @@ export const MonitorCard: FC<MonitorCardProps> = ({
         <div className="metric-item">
           <span className="metric-label">Last Check</span>
           <span className="metric-value" style={{ fontSize: '0.8rem' }}>
-            {formatLastChecked(monitor.lastCheckedAt)}
+            {monitor.lastCheckedAt ? (
+              <time dateTime={monitor.lastCheckedAt} title={formatDateTime(monitor.lastCheckedAt)}>
+                {formatRelativeTime(monitor.lastCheckedAt)}
+              </time>
+            ) : (
+              'Never checked'
+            )}
           </span>
         </div>
       </div>
+
+      {(monitor.lastResponseTimeMs !== undefined ||
+        (monitor.status === 'DOWN' &&
+          monitor.lastErrorCategory &&
+          monitor.lastErrorCategory !== 'NONE')) && (
+        <div className="monitor-meta-row">
+          {monitor.lastResponseTimeMs !== undefined && (
+            <span className="meta-pill">Latency: {formatLatency(monitor.lastResponseTimeMs)}</span>
+          )}
+          {monitor.status === 'DOWN' &&
+            monitor.lastErrorCategory &&
+            monitor.lastErrorCategory !== 'NONE' && (
+              <span className="meta-pill danger">{monitor.lastErrorCategory}</span>
+            )}
+        </div>
+      )}
 
       <div className="monitor-card-actions">
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
@@ -90,6 +107,7 @@ export const MonitorCard: FC<MonitorCardProps> = ({
             className="btn-secondary"
             style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem' }}
             onClick={() => onToggleActive(monitor)}
+            aria-label={`${monitor.isActive ? 'Pause' : 'Resume'} ${monitor.name}`}
           >
             {monitor.isActive ? 'Pause' : 'Resume'}
           </button>
@@ -101,8 +119,16 @@ export const MonitorCard: FC<MonitorCardProps> = ({
             className="btn-icon"
             onClick={() => onViewLogs(monitor)}
             title="View Ping Logs & Analytics"
+            aria-label={`View check logs for ${monitor.name}`}
           >
-            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -117,8 +143,16 @@ export const MonitorCard: FC<MonitorCardProps> = ({
             className="btn-icon"
             onClick={() => onEdit(monitor)}
             title="Edit Monitor"
+            aria-label={`Edit ${monitor.name}`}
           >
-            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -133,8 +167,16 @@ export const MonitorCard: FC<MonitorCardProps> = ({
             className="btn-icon danger"
             onClick={() => onDelete(monitor._id, monitor.name)}
             title="Delete Monitor"
+            aria-label={`Delete ${monitor.name}`}
           >
-            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -145,6 +187,6 @@ export const MonitorCard: FC<MonitorCardProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </article>
   );
 };

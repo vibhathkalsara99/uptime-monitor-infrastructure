@@ -47,4 +47,3 @@ export const PaginationControls: FC<PaginationControlsProps> = ({
     </nav>
   );
 };
-

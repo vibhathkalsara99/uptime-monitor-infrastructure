@@ -1,5 +1,5 @@
 /* ============================================================
-   AgentOS Emerald Uptime Monitor — Design System
+   NexPulse — Emerald Uptime Monitor Design System
    ============================================================ */
 
 :root {
@@ -59,7 +59,7 @@
   --table-row-border: rgba(255, 255, 255, 0.03);
   --modal-overlay-bg: rgba(4, 7, 5, 0.85);
   --hero-title-gradient: linear-gradient(180deg, #ffffff 30%, var(--text-secondary));
-  --icon-color: var(--icon-color);
+  --icon-color: var(--text-primary);
   --status-up-bg: rgba(0, 230, 118, 0.12);
   --status-up-border: rgba(0, 230, 118, 0.3);
   --status-down-bg: rgba(255, 51, 102, 0.12);
@@ -805,4 +805,199 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* ── Accessibility, Focus Rings & Skip Link ────────────────── */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 1000;
+  background: var(--emerald-primary);
+  color: #04120a;
+  padding: 0.65rem 1rem;
+  font-weight: 700;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--emerald-primary);
+  outline-offset: 2px;
+}
+
+/* ── Danger Button, Toast Banner & Filter Group ────────────── */
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: var(--status-down);
+  color: #ffffff;
+  border: none;
+  border-radius: var(--radius-md);
+  padding: 0.65rem 1.2rem;
+  font-weight: 600;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition:
+    opacity 0.2s ease,
+    transform 0.15s ease;
+}
+
+.btn-danger:hover:not(:disabled) {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+
+.btn-danger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.toast-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1.1rem;
+  border-radius: var(--radius-md);
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.toast-banner.success {
+  background: var(--status-up-bg);
+  border: 1px solid var(--status-up-border);
+  color: var(--status-up);
+}
+
+.toast-banner.error {
+  background: var(--status-down-bg);
+  border: 1px solid var(--status-down-border);
+  color: var(--status-down);
+}
+
+.filter-group {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+/* ── Monitor Latency & Error Pills ─────────────────────────── */
+.monitor-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.meta-pill {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-full);
+  background: var(--metric-item-bg);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.meta-pill.danger {
+  background: var(--status-down-bg);
+  border-color: var(--status-down-border);
+  color: var(--status-down);
+}
+
+/* ── Response-Time History Chart ───────────────────────────── */
+.latency-chart-card {
+  background: var(--metric-item-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.latency-chart-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.latency-chart-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.latency-chart-meta {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.latency-chart-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+/* ── Pagination & Responsive Table Wrapper ─────────────────── */
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.pagination-info {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.table-scroll-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.logs-summary-grid {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+/* ── Responsive Breakpoints ────────────────────────────────── */
+@media (max-width: 768px) {
+  .navbar-inner {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .section-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .search-filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+
+  .logs-summary-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
