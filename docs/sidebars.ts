@@ -146,6 +146,8 @@ const sidebars: SidebarsConfig = {
         'adr/ADR-002-tech-stack-selection',
         'adr/ADR-003-mongodb-over-sql',
         'adr/ADR-004-docker-for-local-db',
+        'adr/ADR-005-decoupled-monitoring-worker',
+        'adr/ADR-006-ssrf-protection-and-pinned-ip-probing',
       ],
     },
   ],

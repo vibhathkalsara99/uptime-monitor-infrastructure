@@ -1,6 +1,6 @@
-# NexPulse — Automated Server Uptime Monitor
+# NexPulse — Website Uptime Monitoring, Health Checks & Alerting
 
-A full-stack uptime-monitoring platform for registering websites and API endpoints, periodically checking availability, measuring response times, storing monitoring history, and triggering alerts on outages and recoveries.
+A full-stack uptime-monitoring platform for registering websites and API endpoints, running scheduled periodic HTTP health checks, measuring response latency, recording check history, calculating sampled availability, and dispatching threshold-confirmed outage and recovery alerts.
 
 ---
 
@@ -8,40 +8,51 @@ A full-stack uptime-monitoring platform for registering websites and API endpoin
 
 ```text
 uptime-monitor-infrastructure/
-├── .nvmrc                       # Pinned Node.js LTS version (20)
-├── backend/                     # Node.js + Express + TypeScript REST API
+├── .nvmrc                             # Pinned Node.js LTS version (20)
+├── backend/                           # Node.js + Express + TypeScript (API + Monitoring Worker)
 │   ├── src/
-│   │   ├── app.ts               # Express app factory (middleware, CORS, health, routes, errors)
-│   │   ├── server.ts            # Process bootstrap, DB connect, SIGINT/SIGTERM graceful shutdown
+│   │   ├── app.ts                     # Express app factory (middleware, CORS, health, routes, errors)
+│   │   ├── server.ts                  # API server bootstrap & graceful shutdown
+│   │   ├── worker.ts                  # Standalone monitoring worker bootstrap & graceful shutdown
 │   │   ├── config/
-│   │   │   ├── env.ts           # Startup-validated typed environment configuration
-│   │   │   └── database.ts      # MongoDB connect, disconnect & readiness health check
-│   │   ├── middleware/          # X-Request-Id, structured request logger, centralized error handler
-│   │   ├── controllers/         # Monitor CRUD & SLA log controllers
-│   │   ├── models/              # Monitor & PingLog Mongoose schemas
-│   │   ├── routes/              # /api/monitors Express router
-│   │   ├── services/            # Polling engine & alert service (decoupled in Phase 2)
-│   │   ├── utils/               # Structured JSON logger (redacted), AppError, asyncHandler
-│   │   └── __tests__/           # Jest + Supertest + mongodb-memory-server test suites
+│   │   │   ├── env.ts                 # Startup-validated typed configuration (API, SSRF, Worker)
+│   │   │   └── database.ts            # MongoDB connect, disconnect & readiness health check
+│   │   ├── monitoring/                # Decoupled monitoring engine
+│   │   │   ├── ipClassifier.ts        # IPv4/IPv6 CIDR & cloud metadata classifier
+│   │   │   ├── urlPolicy.ts           # SSRF target validation, DNS resolution & IP pinning
+│   │   │   ├── types.ts               # Shared probe, job, and ErrorCategory contracts
+│   │   │   ├── httpProbe.ts           # Stateless pinned-IP HTTP/HTTPS probe engine
+│   │   │   ├── stateTransition.ts     # Consecutive failure/recovery thresholds & idempotent alerts
+│   │   │   ├── scheduleLifecycle.ts   # Schedule lifecycle hook (Phase 7 EventBridge boundary)
+│   │   │   ├── jobDispatcher.ts       # CheckDispatcher interface & LocalJobDispatcher concurrency pool
+│   │   │   ├── scheduler.ts           # Atomic MongoDB lease due-monitor scheduler
+│   │   │   └── resultProcessor.ts     # Retries, PingLog writes, atomic Monitor state & alert trigger
+│   │   ├── middleware/                # X-Request-Id, structured request logger, centralized error handler
+│   │   ├── controllers/               # Monitor CRUD, SSRF enforcement, pagination & logs
+│   │   ├── models/                    # Monitor & PingLog Mongoose schemas + indexes
+│   │   ├── routes/                    # /api/monitors Express router
+│   │   ├── services/alertService.ts   # SSRF-safe pinned-IP webhook & structured alert dispatcher
+│   │   ├── utils/                     # Structured JSON logger (redacted), AppError, asyncHandler
+│   │   └── __tests__/                 # Jest + Supertest + mongodb-memory-server test suites (100 tests)
 │   ├── .env.example
 │   ├── jest.config.js
 │   ├── package.json
 │   └── tsconfig.json
-├── frontend/                    # React 18 + TypeScript + Vite dashboard SPA
+├── frontend/                          # React 18 + TypeScript + Vite dashboard SPA
 │   ├── src/
-│   │   ├── components/          # Navbar, SummaryBar, MonitorCard, AddEditModal, LogsModal
-│   │   ├── services/api.ts      # REST API client
-│   │   ├── types/monitor.ts     # Shared TypeScript interfaces
-│   │   ├── __tests__/           # Vitest + React Testing Library unit tests
+│   │   ├── components/                # Navbar, SummaryBar, MonitorCard, AddEditModal, LogsModal
+│   │   ├── services/api.ts            # REST API client
+│   │   ├── types/monitor.ts           # Shared TypeScript interfaces
+│   │   ├── __tests__/                 # Vitest + React Testing Library unit tests (22 tests)
 │   │   ├── App.tsx
 │   │   └── main.tsx
 │   ├── .env.example
 │   ├── .eslintrc.cjs
 │   ├── package.json
 │   └── vite.config.ts
-├── docs/                        # Docusaurus 3 documentation site
-├── .github/workflows/           # GitHub Actions (docs deployment)
-├── docker-compose.yml           # Local MongoDB 7 + Mongo Express
+├── docs/                              # Docusaurus 3 documentation site & ADRs
+├── .github/workflows/                 # GitHub Actions (docs deployment)
+├── docker-compose.yml                 # Local MongoDB 7 + Mongo Express
 └── README.md
 ```
 
@@ -71,7 +82,7 @@ cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 ```
 
-### 3. Start the Backend API
+### 3. Start the Backend API Server (Terminal 1)
 
 ```bash
 cd backend
@@ -80,11 +91,19 @@ npm run dev
 ```
 
 - API server: `http://localhost:5000`
-- Liveness check: `http://localhost:5000/health/live`
-- Readiness check (includes MongoDB ping): `http://localhost:5000/health/ready`
-- Legacy health endpoint: `http://localhost:5000/health`
+- Liveness probe: `http://localhost:5000/health/live`
+- Readiness probe (MongoDB ping): `http://localhost:5000/health/ready`
 
-### 4. Start the Frontend Dashboard
+### 4. Start the Standalone Monitoring Worker (Terminal 2)
+
+```bash
+cd backend
+npm run dev:worker
+```
+
+- Runs independently from the API server, claims due monitors via atomic MongoDB leases, executes pinned-IP SSRF-safe HTTP checks with bounded concurrency, persists `PingLog` history, and dispatches threshold-confirmed alerts.
+
+### 5. Start the Frontend Dashboard (Terminal 3)
 
 ```bash
 cd frontend
@@ -103,8 +122,8 @@ npm run dev
 ```bash
 npm run type-check   # TypeScript strict check
 npm run lint         # ESLint + Prettier (--max-warnings=0)
-npm run build        # Compile to dist/
-npm test             # Jest + Supertest unit & integration tests (in-memory MongoDB)
+npm run build        # Compile dist/server.js and dist/worker.js
+npm test             # Jest + Supertest + mongodb-memory-server (11 suites, 100 tests)
 ```
 
 ### Frontend (`cd frontend`)
@@ -113,7 +132,7 @@ npm test             # Jest + Supertest unit & integration tests (in-memory Mong
 npm run type-check   # TypeScript strict check
 npm run lint         # ESLint + Prettier (--max-warnings=0)
 npm run build        # Type-check + Vite production bundle
-npm test             # Vitest + React Testing Library unit tests
+npm test             # Vitest + React Testing Library (3 suites, 22 tests)
 ```
 
 ### Documentation (`cd docs`)
@@ -126,26 +145,13 @@ npm run build        # Build static docs site
 
 ---
 
-## Current Architecture (Roadmap Phase 1 Complete)
+## Current Architecture (Phase 2 Complete)
 
-- **Separated App & Server Lifecycle:** `app.ts` builds the Express application (`createApp()`) independently from `server.ts`, which validates environment variables, connects MongoDB, listens on `PORT`, and handles controlled `SIGINT`/`SIGTERM` graceful shutdown.
-- **Validated Configuration:** `config/env.ts` validates required variables at startup per environment (`development`, `test`, `production`) and enforces an explicit non-wildcard CORS origin allowlist.
-- **Structured Logging & Tracing:** Every request gets an `X-Request-Id` header and emits single-line JSON logs with automatic redaction of sensitive keys (`password`, `token`, `authorization`, `cookie`, `secret`, `mongoUri`) and URI credentials.
-- **Operational Health Probes:** `/health/live` reports process liveness; `/health/ready` verifies live MongoDB connectivity (`200` when healthy, `503` when degraded).
-- **Monitoring Engine (Next — Phase 2):** Currently runs an in-process 60-second polling ticker (`pollingService.ts`), scheduled to be decoupled into a dedicated SSRF-safe `worker.ts` monitoring engine in Phase 2.
-
----
-
-## Tech Stack
-
-| Layer         | Technology                                  |
-|---------------|---------------------------------------------|
-| Frontend      | React 18, TypeScript, Vite                  |
-| Backend       | Node.js 20, Express, TypeScript, Mongoose   |
-| Database      | MongoDB 7 (Docker Compose + Mongo Express)  |
-| Testing       | Jest, Supertest, Vitest, Testing Library    |
-| Code Quality  | ESLint, Prettier, TypeScript strict mode    |
-| Documentation | Docusaurus 3                                |
+- **Decoupled API & Worker:** `server.ts` serves REST API requests only; `worker.ts` runs scheduling, dispatching, probing, persistence, and alerting independently.
+- **Provider-Independent Scheduling & Dispatching:** `MonitoringScheduler` claims due monitors (`nextCheckAt <= now`) via expiring atomic MongoDB leases with symmetric jitter and single catch-up on missed checks; `CheckDispatcher` (`LocalJobDispatcher`) enforces global concurrency and graceful draining — designed so Phase 7 AWS EventBridge Scheduler + SQS swaps in without rewriting probe or state logic.
+- **SSRF Protection & Pinned-IP Probing:** Both the API and worker enforce `urlPolicy.ts` (HTTP/HTTPS only, no credentials, port allowlist, IPv4/IPv6 CIDR & cloud metadata blocklists). `httpProbe.ts` uses Node native `http`/`https` with a pinned-IP custom `lookup` to prevent DNS rebinding, manually re-validates every redirect hop, enforces total timeouts and bounded response sizes, and classifies sanitized `ErrorCategory` codes.
+- **Threshold-Confirmed State Transitions & Idempotent Alerts:** Consecutive failure/recovery thresholds (default `2`) prevent false alarms from single transient blips, O(1) incremental counters compute sampled availability, and lease-checked updates guarantee at-most-once transition alerts.
+- **Honest Monitoring Semantics:** Dashboard and docs report **Check Interval**, **Last Check**, **Sampled Availability**, and estimated **Detection Delay** rather than claiming continuous or real-time monitoring.
 
 ---
 

@@ -8,34 +8,50 @@ sidebar_position: 5
 
 ## Technology Stack
 - **Node.js 20 LTS** (pinned in `.nvmrc`) — JavaScript runtime
-- **Express 4.x** — HTTP framework
-- **TypeScript (strict)** — Static typing
+- **Express 4.x** — HTTP API framework
+- **TypeScript (strict)** — Static typing (`exactOptionalPropertyTypes: true`)
 - **Mongoose** — MongoDB ODM
-- **Jest + Supertest + mongodb-memory-server** — Unit & integration testing
+- **Jest + Supertest + mongodb-memory-server** — Unit & integration testing (100 tests across 11 suites)
+
+## Two Processes, One Backend Codebase
+
+Rather than splitting into microservices prematurely, `backend/` compiles two independent entry points sharing models, config, SSRF validation, and structured logging:
+
+- **`dist/server.js` (`npm run dev` / `npm start`):** Express REST API server only.
+- **`dist/worker.js` (`npm run dev:worker` / `npm run start:worker`):** Standalone monitoring worker process.
 
 ## Folder Structure
 
 ```text
 backend/src/
-├── app.ts                ← Express application factory (createApp) — independently testable
-├── server.ts             ← Process bootstrap, DB connection & SIGINT/SIGTERM graceful shutdown
+├── app.ts                  ← Express app factory (createApp) — independently testable
+├── server.ts               ← API process bootstrap & graceful shutdown
+├── worker.ts               ← Monitoring worker bootstrap & graceful shutdown
 ├── config/
-│   ├── env.ts            ← Startup-validated typed environment configuration
-│   └── database.ts       ← connectDatabase, disconnectDatabase, checkDatabaseHealth
-├── middleware/
-│   ├── requestId.ts      ← X-Request-Id correlation middleware
-│   ├── requestLogger.ts  ← Structured JSON HTTP access logging
-│   └── errorHandler.ts   ← Centralized 404 & error handler with secret redaction
-├── controllers/          ← HTTP request handlers
-├── routes/               ← Express routers (/api/monitors)
-├── models/               ← Mongoose schemas (Monitor, PingLog)
-├── services/             ← Polling & alerting services (decoupled into worker.ts in Phase 2)
-├── utils/                ← Structured logger, AppError, asyncHandler
-└── __tests__/            ← Unit and integration test suites
+│   ├── env.ts              ← Startup-validated typed config (API, SSRF, Worker)
+│   └── database.ts         ← connectDatabase, disconnectDatabase, checkDatabaseHealth
+├── monitoring/
+│   ├── ipClassifier.ts     ← Exact IPv4/IPv6 CIDR & cloud metadata classifier
+│   ├── urlPolicy.ts        ← SSRF target policy, DNS resolution & IP pinning
+│   ├── types.ts            ← ErrorCategory, ProbeOptions, ProbeResult, MonitorCheckJob
+│   ├── httpProbe.ts        ← Stateless pinned-IP Node http/https probe engine
+│   ├── stateTransition.ts  ← Consecutive failure/recovery thresholds & idempotent alerts
+│   ├── scheduleLifecycle.ts← Schedule hook boundary (no-op locally; EventBridge in Phase 7)
+│   ├── jobDispatcher.ts    ← CheckDispatcher interface & LocalJobDispatcher concurrency pool
+│   ├── scheduler.ts        ← Due-monitor atomic MongoDB lease scheduler
+│   └── resultProcessor.ts  ← Transient retries, PingLog writes, atomic Monitor state & alerts
+├── middleware/             ← X-Request-Id, structured request logger, centralized error handler
+├── controllers/            ← Monitor CRUD, SSRF enforcement, pagination & logs
+├── routes/                 ← Express routers (/api/monitors)
+├── models/                 ← Mongoose schemas (Monitor, PingLog) + indexes
+├── services/               ← SSRF-hardened alertService.ts
+├── utils/                  ← Structured redacted logger, AppError, asyncHandler
+└── __tests__/              ← Unit & integration test suites
 ```
 
-## Request Pipeline & Separation of Concerns
+## Separation of Scheduling, Dispatching, and Probe Execution
 
-1. **`app.ts` (`createApp`)** builds the Express pipeline without opening a port or connecting to MongoDB:
-   `helmet` → `requestIdMiddleware` → `requestLogger` → explicit `CORS` allowlist → JSON/URL parsers (`10kb` limit) → `/health/*` & `/api/monitors` routes → `notFoundHandler` → `createErrorHandler`.
-2. **`server.ts`** owns runtime lifecycle only: validates `env.ts` at startup, connects to MongoDB, starts the HTTP server, and registers `SIGINT`/`SIGTERM` handlers (`createShutdownHandler`) that stop accepting new requests, stop background work, close MongoDB, and exit cleanly within `SHUTDOWN_TIMEOUT_MS`.
+1. **Scheduling (`scheduler.ts`)** decides *when* a monitor is due (`nextCheckAt <= now`) and claims it atomically with an expiring MongoDB lease (`leaseOwner`, `leaseExpiresAt`).
+2. **Dispatching (`jobDispatcher.ts`)** hands a `MonitorCheckJob` to a concurrency-bounded execution pool (`CheckDispatcher`).
+3. **Probe Execution (`httpProbe.ts`)** performs pure, stateless, SSRF-safe HTTP/HTTPS probing with pinned-IP lookup, manual redirect re-validation, total deadline timeout, and bounded response reading — with zero MongoDB coupling.
+4. **Result Processing (`resultProcessor.ts`)** handles transient retries, persists `PingLog`, runs the pure `evaluateMonitorTransition()` state machine, commits the `Monitor` update atomically against the active lease, and triggers idempotent alerts.
