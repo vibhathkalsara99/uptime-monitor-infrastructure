@@ -100,4 +100,3 @@ export const createApp = (options: CreateAppOptions = {}): Application => {
 const defaultApp: Application = createApp();
 
 export default defaultApp;
-

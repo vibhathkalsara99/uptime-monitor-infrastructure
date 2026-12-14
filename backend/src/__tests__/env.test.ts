@@ -101,6 +101,33 @@ describe('Environment Configuration Validation', () => {
     );
   });
 
+  it('rejects enabling SSRF_ALLOW_PRIVATE_TARGETS in production and parses monitoring settings', () => {
+    expect(() =>
+      loadEnvConfig({
+        NODE_ENV: 'production',
+        MONGO_URI: 'mongodb://localhost:27017/nexpulse',
+        CORS_ORIGIN: 'https://nexpulse.example.com',
+        SSRF_ALLOW_PRIVATE_TARGETS: 'true',
+      }),
+    ).toThrow(/SSRF_ALLOW_PRIVATE_TARGETS cannot be enabled in production/);
+
+    const devConfig = loadEnvConfig({
+      NODE_ENV: 'development',
+      MONGO_URI: 'mongodb://localhost:27017/nexpulse',
+      SSRF_ALLOW_PRIVATE_TARGETS: 'true',
+      SSRF_ALLOWED_PORTS: '80,443,5000',
+      PROBE_MAX_REDIRECTS: '3',
+      WORKER_MAX_CONCURRENCY: '20',
+      PING_LOG_TTL_DAYS: '30',
+    });
+
+    expect(devConfig.ssrfAllowPrivateTargets).toBe(true);
+    expect(devConfig.ssrfAllowedPorts).toEqual([80, 443, 5000]);
+    expect(devConfig.probeMaxRedirects).toBe(3);
+    expect(devConfig.workerMaxConcurrency).toBe(20);
+    expect(devConfig.pingLogTtlDays).toBe(30);
+  });
+
   it('caches configuration via getEnvConfig and resets cleanly', () => {
     const first = getEnvConfig();
     const second = getEnvConfig();
