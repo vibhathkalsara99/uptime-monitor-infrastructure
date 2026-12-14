@@ -79,6 +79,7 @@ export const PingLog = model<IPingLogDocument>('PingLog', pingLogSchema);
 
 /**
  * Optionally ensures a MongoDB TTL index on PingLog.timestamp when PING_LOG_TTL_DAYS is configured.
+ * Drops any conflicting non-TTL or outdated TTL index on `{ timestamp: 1 }` first so startup is idempotent.
  */
 export const ensurePingLogRetentionIndex = async (ttlDays?: number): Promise<void> => {
   if (!ttlDays || ttlDays < 1) {
@@ -86,6 +87,26 @@ export const ensurePingLogRetentionIndex = async (ttlDays?: number): Promise<voi
   }
 
   const expireAfterSeconds = ttlDays * 24 * 60 * 60;
+  const existingIndexes = await PingLog.collection.indexes();
+
+  for (const idx of existingIndexes) {
+    const keyEntries = Object.entries(idx.key ?? {});
+    const isSingleTimestampIndex =
+      keyEntries.length === 1 && keyEntries[0]?.[0] === 'timestamp' && keyEntries[0]?.[1] === 1;
+
+    if (!isSingleTimestampIndex) {
+      continue;
+    }
+
+    if (idx.name === 'pinglog_timestamp_ttl' && idx.expireAfterSeconds === expireAfterSeconds) {
+      return;
+    }
+
+    if (idx.name) {
+      await PingLog.collection.dropIndex(idx.name);
+    }
+  }
+
   await PingLog.collection.createIndex(
     { timestamp: 1 },
     {

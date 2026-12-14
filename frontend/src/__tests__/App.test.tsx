@@ -134,5 +134,74 @@ describe('NexPulse Dashboard Smoke & End-to-End Workflows', () => {
       expect(screen.getByText('Recovered')).toBeInTheDocument();
     });
   });
-});
 
+  it('supports editing, pause/resume toggling, theme toggle, and opening check history modal', async () => {
+    const user = userEvent.setup();
+    const monitor = makeMonitor({ _id: 'm1', name: 'Primary API', isActive: true });
+
+    vi.spyOn(api, 'fetchMonitors').mockResolvedValue(sampleListResponse([monitor]));
+    const updateSpy = vi
+      .spyOn(api, 'updateMonitor')
+      .mockResolvedValue({ ...monitor, isActive: false });
+    const logsSpy = vi.spyOn(api, 'fetchMonitorLogs').mockResolvedValue({
+      status: 'success',
+      sla: {
+        totalPings: 1,
+        successfulPings: 1,
+        failedPings: 0,
+        slaUptimePercentage: 100,
+        averageResponseTimeMs: 85,
+      },
+      data: [
+        {
+          _id: 'l1',
+          monitorId: 'm1',
+          statusCode: 200,
+          responseTimeMs: 85,
+          isUp: true,
+          errorCategory: 'NONE',
+          timestamp: new Date().toISOString(),
+        },
+      ],
+    });
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Primary API')).toBeInTheDocument();
+    });
+
+    // Pause monitor
+    await user.click(screen.getByRole('button', { name: 'Pause Primary API' }));
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith('m1', { isActive: false });
+      expect(screen.getByRole('status')).toHaveTextContent(/Paused scheduled checks/i);
+    });
+
+    // Edit monitor
+    await user.click(screen.getByRole('button', { name: 'Edit Primary API' }));
+    const nameInput = screen.getByLabelText(/service name/i);
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Primary API v2');
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith(
+        'm1',
+        expect.objectContaining({ name: 'Primary API v2' }),
+      );
+    });
+
+    // Open LogsModal
+    await user.click(screen.getByRole('button', { name: 'View check logs for Primary API' }));
+    await waitFor(() => {
+      expect(logsSpy).toHaveBeenCalledWith('m1', { page: 1, limit: 25 });
+      expect(screen.getByText('Recorded Check History')).toBeInTheDocument();
+    });
+    await user.click(screen.getByRole('button', { name: 'Close logs modal' }));
+
+    // Toggle theme
+    const themeBtn = screen.getByRole('button', { name: /switch to light mode/i });
+    await user.click(themeBtn);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+  });
+});
