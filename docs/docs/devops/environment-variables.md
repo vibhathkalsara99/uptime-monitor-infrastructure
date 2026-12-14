@@ -6,18 +6,22 @@ sidebar_position: 3
 
 # 🔑 Environment Variables
 
+NexPulse validates all backend environment variables at startup in `backend/src/config/env.ts` (`loadEnvConfig`). If any required variable is missing or invalid, the server fails fast and lists all configuration errors together.
+
 ## Backend (`backend/.env`)
 
 Copy `backend/.env.example` to `backend/.env` before starting the backend.
 
-| Variable | Required | Default / Example | Description |
+| Variable | Required | Default / Example | Validation Rules & Description |
 |---|---|---|---|
-| `PORT` | No | `5000` | Port the Express API server listens on. |
-| `NODE_ENV` | No | `development` | Runtime environment (`development`, `test`, `production`). |
-| `MONGO_URI` | ✅ | `mongodb://admin:secret@localhost:27017/uptime_monitor?authSource=admin` | Full MongoDB connection URI used by Mongoose. |
+| `NODE_ENV` | No | `development` | One of `development`, `test`, `production`. |
+| `PORT` | No | `5000` | Integer `1..65535`. Port the Express API listens on. |
+| `MONGO_URI` | ✅ (dev/prod) | `mongodb://admin:secret@localhost:27017/uptime_monitor?authSource=admin` | Must start with `mongodb://` or `mongodb+srv://`. Optional only in `test` (uses `mongodb-memory-server`). |
 | `MONGO_ROOT_USER` | No | `admin` | MongoDB root username used by `docker-compose.yml`. |
 | `MONGO_ROOT_PASSWORD` | No | `secret` | MongoDB root password used by `docker-compose.yml`. |
-| `CORS_ORIGIN` | No | `http://localhost:5173` (falls back to `*` if unset) | Allowed browser origin for CORS requests. |
+| `CORS_ORIGIN` | ✅ (prod) | `http://localhost:5173` | Comma-separated list of explicit `http://` or `https://` origins (no path/query/hash). Wildcard `*` is rejected. Defaults to `http://localhost:5173` in dev/test; required in `production`. |
+| `LOG_LEVEL` | No | `debug` (dev), `error` (test), `info` (prod) | One of `debug`, `info`, `warn`, `error`. |
+| `SHUTDOWN_TIMEOUT_MS` | No | `10000` | Integer `1000..120000`. Maximum wait before forcing exit during `SIGINT`/`SIGTERM` graceful shutdown. |
 | `ALERT_EMAIL` | No | `ops@example.com` | Optional fallback alert email if a monitor does not set `alertEmail`. |
 
 ## Frontend (`frontend/.env`)

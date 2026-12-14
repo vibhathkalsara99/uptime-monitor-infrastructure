@@ -1,4 +1,4 @@
-# Automated Server Uptime Monitor
+# NexPulse — Automated Server Uptime Monitor
 
 A full-stack uptime-monitoring platform for registering websites and API endpoints, periodically checking availability, measuring response times, storing monitoring history, and triggering alerts on outages and recoveries.
 
@@ -8,16 +8,21 @@ A full-stack uptime-monitoring platform for registering websites and API endpoin
 
 ```text
 uptime-monitor-infrastructure/
-├── backend/                     # Node.js + Express + TypeScript REST API & polling engine
+├── .nvmrc                       # Pinned Node.js LTS version (20)
+├── backend/                     # Node.js + Express + TypeScript REST API
 │   ├── src/
-│   │   ├── config/database.ts   # MongoDB connection bootstrap
+│   │   ├── app.ts               # Express app factory (middleware, CORS, health, routes, errors)
+│   │   ├── server.ts            # Process bootstrap, DB connect, SIGINT/SIGTERM graceful shutdown
+│   │   ├── config/
+│   │   │   ├── env.ts           # Startup-validated typed environment configuration
+│   │   │   └── database.ts      # MongoDB connect, disconnect & readiness health check
+│   │   ├── middleware/          # X-Request-Id, structured request logger, centralized error handler
 │   │   ├── controllers/         # Monitor CRUD & SLA log controllers
 │   │   ├── models/              # Monitor & PingLog Mongoose schemas
 │   │   ├── routes/              # /api/monitors Express router
-│   │   ├── services/            # In-process polling engine & alert service
-│   │   ├── utils/               # asyncHandler wrapper
-│   │   ├── __tests__/           # Jest + Supertest + mongodb-memory-server tests
-│   │   └── server.ts            # Express app entry point
+│   │   ├── services/            # Polling engine & alert service (decoupled in Phase 2)
+│   │   ├── utils/               # Structured JSON logger (redacted), AppError, asyncHandler
+│   │   └── __tests__/           # Jest + Supertest + mongodb-memory-server test suites
 │   ├── .env.example
 │   ├── jest.config.js
 │   ├── package.json
@@ -46,7 +51,7 @@ uptime-monitor-infrastructure/
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) v20+ (v18+ for app, v20+ required for Docusaurus docs)
+- [Node.js](https://nodejs.org/) v20 LTS (pinned in `.nvmrc`)
 - [npm](https://www.npmjs.com/) v9+
 - [Docker](https://www.docker.com/) & Docker Compose v2
 
@@ -75,7 +80,9 @@ npm run dev
 ```
 
 - API server: `http://localhost:5000`
-- Health endpoint: `http://localhost:5000/health`
+- Liveness check: `http://localhost:5000/health/live`
+- Readiness check (includes MongoDB ping): `http://localhost:5000/health/ready`
+- Legacy health endpoint: `http://localhost:5000/health`
 
 ### 4. Start the Frontend Dashboard
 
@@ -97,7 +104,7 @@ npm run dev
 npm run type-check   # TypeScript strict check
 npm run lint         # ESLint + Prettier (--max-warnings=0)
 npm run build        # Compile to dist/
-npm test             # Jest + Supertest integration tests (in-memory MongoDB)
+npm test             # Jest + Supertest unit & integration tests (in-memory MongoDB)
 ```
 
 ### Frontend (`cd frontend`)
@@ -119,19 +126,13 @@ npm run build        # Build static docs site
 
 ---
 
-## Phase 1 Baseline Architecture
+## Current Architecture (Roadmap Phase 1 Complete)
 
-- **Frontend:** Single-page React dashboard that polls `GET /api/monitors` every 10 seconds, supports search/status filtering, light/dark themes, monitor CRUD, pause/resume, and historical ping log + SLA inspection.
-- **Backend:** Express REST API (`/health`, `/api/monitors`, `/api/monitors/:id`, `/api/monitors/:id/logs`) backed by Mongoose (`Monitor` and `PingLog` collections).
-- **Monitoring & Alerting (Current Baseline):** An in-process `setInterval` ticker scans active monitors every 60 seconds, executes HTTP `GET` checks with `AbortController` timeouts, records `PingLog` documents, updates `Monitor` status/uptime, and dispatches webhook POSTs (plus console-logged email simulation) on `UP <-> DOWN` transitions.
-
-### Known Limitations Deferred to Future Phases
-
-- Decoupling the in-process `setInterval` scheduler into cloud-native scheduled workers (EventBridge Scheduler + SQS).
-- Adding authentication/authorization, rate limiting, and SSRF protection for monitored/webhook URLs.
-- Replacing simulated console email alerting with a real email transport and adding webhook retries/timeouts.
-- Adding `PingLog` retention (TTL index) and avoiding per-ping full `countDocuments` scans.
-- Adding structured logging, DB readiness checks on `/health`, application Dockerfiles, and CI/CD pipelines.
+- **Separated App & Server Lifecycle:** `app.ts` builds the Express application (`createApp()`) independently from `server.ts`, which validates environment variables, connects MongoDB, listens on `PORT`, and handles controlled `SIGINT`/`SIGTERM` graceful shutdown.
+- **Validated Configuration:** `config/env.ts` validates required variables at startup per environment (`development`, `test`, `production`) and enforces an explicit non-wildcard CORS origin allowlist.
+- **Structured Logging & Tracing:** Every request gets an `X-Request-Id` header and emits single-line JSON logs with automatic redaction of sensitive keys (`password`, `token`, `authorization`, `cookie`, `secret`, `mongoUri`) and URI credentials.
+- **Operational Health Probes:** `/health/live` reports process liveness; `/health/ready` verifies live MongoDB connectivity (`200` when healthy, `503` when degraded).
+- **Monitoring Engine (Next — Phase 2):** Currently runs an in-process 60-second polling ticker (`pollingService.ts`), scheduled to be decoupled into a dedicated SSRF-safe `worker.ts` monitoring engine in Phase 2.
 
 ---
 
@@ -140,7 +141,7 @@ npm run build        # Build static docs site
 | Layer         | Technology                                  |
 |---------------|---------------------------------------------|
 | Frontend      | React 18, TypeScript, Vite                  |
-| Backend       | Node.js, Express, TypeScript, Mongoose      |
+| Backend       | Node.js 20, Express, TypeScript, Mongoose   |
 | Database      | MongoDB 7 (Docker Compose + Mongo Express)  |
 | Testing       | Jest, Supertest, Vitest, Testing Library    |
 | Code Quality  | ESLint, Prettier, TypeScript strict mode    |
