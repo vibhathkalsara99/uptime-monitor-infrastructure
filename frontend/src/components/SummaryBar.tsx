@@ -23,7 +23,7 @@ export const SummaryBar: FC<SummaryBarProps> = ({ summary }) => {
           </div>
         </div>
         <div className="stat-value">{summary.totalMonitors}</div>
-        <div className="stat-subtext">{summary.activeMonitors} Active background jobs</div>
+        <div className="stat-subtext">{summary.activeMonitors} Active scheduled monitors</div>
       </div>
 
       <div className="stat-card">
@@ -43,7 +43,13 @@ export const SummaryBar: FC<SummaryBarProps> = ({ summary }) => {
         <div className="stat-value" style={{ color: 'var(--status-up)' }}>
           {summary.upMonitors}
         </div>
-        <div className="stat-subtext up">100% healthy status</div>
+        <div className="stat-subtext up">
+          {summary.totalMonitors === 0
+            ? 'No monitors configured'
+            : summary.downMonitors === 0 && summary.upMonitors > 0
+              ? 'All checked endpoints up'
+              : `${summary.upMonitors} of ${summary.totalMonitors} passing latest check`}
+        </div>
       </div>
 
       <div className="stat-card">
@@ -73,7 +79,7 @@ export const SummaryBar: FC<SummaryBarProps> = ({ summary }) => {
 
       <div className="stat-card">
         <div className="stat-header">
-          <span>Overall SLA Uptime</span>
+          <span>Sampled Availability</span>
           <div className="stat-icon">
             <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
@@ -86,7 +92,7 @@ export const SummaryBar: FC<SummaryBarProps> = ({ summary }) => {
           </div>
         </div>
         <div className="stat-value">{summary.overallUptimePercentage}%</div>
-        <div className="stat-subtext up">Target: 99.9% Enterprise SLA</div>
+        <div className="stat-subtext up">Based on recorded periodic checks</div>
       </div>
     </div>
   );

@@ -20,13 +20,13 @@ const criticalSummary: ISystemSummary = {
 };
 
 describe('SummaryBar Component', () => {
-  it('renders all four stat cards', () => {
+  it('renders all four stat cards with honest monitoring labels', () => {
     render(<SummaryBar summary={healthySummary} />);
 
     expect(screen.getByText('Total Monitors')).toBeInTheDocument();
     expect(screen.getByText('Operational')).toBeInTheDocument();
     expect(screen.getByText('Active Outages')).toBeInTheDocument();
-    expect(screen.getByText('Overall SLA Uptime')).toBeInTheDocument();
+    expect(screen.getByText('Sampled Availability')).toBeInTheDocument();
   });
 
   it('displays correct summary values', () => {
@@ -38,13 +38,13 @@ describe('SummaryBar Component', () => {
     expect(screen.getByText('99.9%')).toBeInTheDocument();
   });
 
-  it('shows "Zero active incidents" text when no outages', () => {
-    render(<SummaryBar summary={healthySummary} />);
+  it('shows accurate operational status when healthy vs when outages exist', () => {
+    const { rerender } = render(<SummaryBar summary={healthySummary} />);
+    expect(screen.getByText('All checked endpoints up')).toBeInTheDocument();
     expect(screen.getByText('Zero active incidents')).toBeInTheDocument();
-  });
 
-  it('shows "Requires immediate attention" when there are outages', () => {
-    render(<SummaryBar summary={criticalSummary} />);
+    rerender(<SummaryBar summary={criticalSummary} />);
+    expect(screen.getByText('3 of 5 passing latest check')).toBeInTheDocument();
     expect(screen.getByText('Requires immediate attention')).toBeInTheDocument();
   });
 
@@ -54,8 +54,8 @@ describe('SummaryBar Component', () => {
     expect(alertText).toHaveClass('down');
   });
 
-  it('shows active background jobs count', () => {
+  it('shows active scheduled monitors count', () => {
     render(<SummaryBar summary={healthySummary} />);
-    expect(screen.getByText('8 Active background jobs')).toBeInTheDocument();
+    expect(screen.getByText('8 Active scheduled monitors')).toBeInTheDocument();
   });
 });

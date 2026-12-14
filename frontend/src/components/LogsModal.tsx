@@ -72,7 +72,7 @@ export const LogsModal: FC<LogsModalProps> = ({ monitor, isOpen, onClose }) => {
                 </span>
               </div>
               <div className="stat-card" style={{ padding: '1rem' }}>
-                <span className="stat-header">SLA Uptime</span>
+                <span className="stat-header">Sampled Availability</span>
                 <span
                   className="stat-value"
                   style={{
@@ -108,9 +108,16 @@ export const LogsModal: FC<LogsModalProps> = ({ monitor, isOpen, onClose }) => {
           )}
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <h3 style={{ fontSize: '1rem', color: 'var(--text-primary)' }}>
-              Time-Series Ping Logs
-            </h3>
+            <div>
+              <h3 style={{ fontSize: '1rem', color: 'var(--text-primary)' }}>
+                Recorded Check History
+              </h3>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                Check interval: {monitor.intervalMinutes}m · Detection delay: up to ~
+                {monitor.intervalMinutes * (monitor.failureThreshold ?? 2)}m +{' '}
+                {Math.round(monitor.timeoutMs / 1000)}s timeout
+              </div>
+            </div>
             <button
               type="button"
               className="btn-secondary"
@@ -169,7 +176,9 @@ export const LogsModal: FC<LogsModalProps> = ({ monitor, isOpen, onClose }) => {
                       {new Date(log.timestamp).toLocaleString()}
                     </td>
                     <td style={{ color: 'var(--status-down)', fontSize: '0.78rem' }}>
-                      {log.errorMessage ?? '—'}
+                      {log.errorCategory && log.errorCategory !== 'NONE'
+                        ? `[${log.errorCategory}] ${log.errorMessage ?? ''}`.trim()
+                        : (log.errorMessage ?? '—')}
                     </td>
                   </tr>
                 ))}

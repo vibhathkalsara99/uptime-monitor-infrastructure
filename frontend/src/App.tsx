@@ -134,11 +134,11 @@ const App: FC = () => {
       <main className="main-content">
         {/* Hero Section */}
         <div className="hero-banner">
-          <div className="pill-category">✨ Real-Time Infrastructure Monitoring</div>
-          <h1 className="hero-title">Automated Server Health & SLA Analytics</h1>
+          <div className="pill-category">✨ Periodic Endpoint Health Monitoring</div>
+          <h1 className="hero-title">Scheduled Server Health & Sampled Availability</h1>
           <p className="hero-subtitle">
-            Proactive background HTTP polling, real-time outage alerts, and enterprise SLA uptime
-            tracking.
+            Periodic background HTTP checks, threshold-confirmed outage alerts, and sampled
+            availability tracking.
           </p>
         </div>
 
@@ -252,7 +252,7 @@ const App: FC = () => {
             <p style={{ color: 'var(--text-secondary)', maxWidth: '40ch' }}>
               {searchQuery
                 ? 'No monitors matched your search query.'
-                : 'Start tracking your server APIs, web applications, and microservices in real time.'}
+                : 'Start tracking your server APIs, web applications, and microservices with scheduled HTTP checks.'}
             </p>
             <button
               type="button"
