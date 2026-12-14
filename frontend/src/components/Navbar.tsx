@@ -35,14 +35,14 @@ export const Navbar: FC<NavbarProps> = ({
             </svg>
           </div>
           <span className="brand-title">
-            Agent<span>OS</span> Uptime
+            Nex<span>Pulse</span>
           </span>
         </a>
 
         <div className="nav-actions">
           <div className="live-badge">
             <span className="pulse-dot" />
-            <span>Live Monitoring Active</span>
+            <span>Scheduled Checks Active</span>
           </div>
 
           <button

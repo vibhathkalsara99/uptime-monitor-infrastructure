@@ -56,12 +56,15 @@ export const MonitorCard: FC<MonitorCardProps> = ({
       </div>
 
       <div className="monitor-metrics">
-        <div className="metric-item">
+        <div
+          className="metric-item"
+          title={`Estimated detection delay: up to ~${monitor.intervalMinutes * (monitor.failureThreshold ?? 2)}m + ${Math.round(monitor.timeoutMs / 1000)}s timeout`}
+        >
           <span className="metric-label">Check Interval</span>
           <span className="metric-value">{monitor.intervalMinutes}m</span>
         </div>
         <div className="metric-item">
-          <span className="metric-label">Uptime SLA</span>
+          <span className="metric-label">Sampled Availability</span>
           <span
             className="metric-value"
             style={{
@@ -73,7 +76,7 @@ export const MonitorCard: FC<MonitorCardProps> = ({
           </span>
         </div>
         <div className="metric-item">
-          <span className="metric-label">Last Checked</span>
+          <span className="metric-label">Last Check</span>
           <span className="metric-value" style={{ fontSize: '0.8rem' }}>
             {formatLastChecked(monitor.lastCheckedAt)}
           </span>

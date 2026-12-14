@@ -68,7 +68,7 @@
   --status-unknown-border: rgba(245, 158, 11, 0.3);
 }
 
-[data-theme="light"] {
+[data-theme='light'] {
   --bg-dark-base: #f1f5f9;
   --bg-dark-surface: #ffffff;
   --bg-dark-card: rgba(255, 255, 255, 0.8);
@@ -78,7 +78,7 @@
   --border-emerald: rgba(0, 200, 83, 0.3);
   --border-emerald-glow: rgba(0, 200, 83, 0.3);
 
-  --emerald-primary: #00c853; 
+  --emerald-primary: #00c853;
   --emerald-hover: #00a844;
   --emerald-glow: rgba(0, 200, 83, 0.2);
   --emerald-subtle: rgba(0, 200, 83, 0.1);
@@ -92,7 +92,7 @@
   --text-secondary: #475569;
   --text-muted: #64748b;
   --text-emerald: #00a844;
-  
+
   --shadow-card: 0 4px 15px 0 rgba(0, 0, 0, 0.05);
   --shadow-emerald-btn: 0 0 15px rgba(0, 200, 83, 0.3);
 
@@ -110,7 +110,7 @@
   --modal-overlay-bg: rgba(241, 245, 249, 0.85);
   --hero-title-gradient: linear-gradient(180deg, #0f172a 30%, var(--text-secondary));
   --icon-color: var(--text-primary);
-  
+
   --status-up-bg: rgba(0, 200, 83, 0.1);
   --status-up-border: rgba(0, 200, 83, 0.2);
   --status-down-bg: rgba(225, 29, 72, 0.1);
