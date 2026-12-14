@@ -3,12 +3,11 @@ import type { Server } from 'node:http';
 import { createApp } from './app';
 import { connectDatabase, disconnectDatabase } from './config/database';
 import { loadEnvConfig } from './config/env';
-import { startPollingEngine, stopPollingEngine } from './services/pollingService';
 import { logger, type Logger } from './utils/logger';
 
 export interface ShutdownDependencies {
   readonly server: Pick<Server, 'close'>;
-  readonly stopBackgroundWork: () => void | Promise<void>;
+  readonly stopBackgroundWork?: () => void | Promise<void>;
   readonly disconnectDb: () => Promise<void>;
   readonly logger: Logger;
   readonly timeoutMs: number;
@@ -54,7 +53,9 @@ export const createShutdownHandler = (
 
     try {
       await closeHttpServer(deps.server);
-      await deps.stopBackgroundWork();
+      if (deps.stopBackgroundWork) {
+        await deps.stopBackgroundWork();
+      }
       await deps.disconnectDb();
 
       clearTimeout(forceExitTimer);
@@ -77,9 +78,6 @@ export const startServer = async (): Promise<Server> => {
     const config = loadEnvConfig(process.env);
     await connectDatabase(config.mongoUri);
 
-    // Start background polling engine after DB connection (moved to worker.ts in Phase 2)
-    startPollingEngine();
-
     const app = createApp({ envConfig: config, logger });
     const server = app.listen(config.port, () => {
       logger.info('NexPulse API server started', {
@@ -91,7 +89,6 @@ export const startServer = async (): Promise<Server> => {
 
     const handleShutdown = createShutdownHandler({
       server,
-      stopBackgroundWork: stopPollingEngine,
       disconnectDb: disconnectDatabase,
       logger,
       timeoutMs: config.shutdownTimeoutMs,
