@@ -1,4 +1,5 @@
-import { useState, useEffect, type FC, type FormEvent } from 'react';
+import { useState, useEffect, useRef, type FC, type FormEvent } from 'react';
+import { ApiError } from '../services/api';
 import type { IMonitor } from '../types/monitor';
 
 interface AddEditModalProps {
@@ -14,10 +15,14 @@ export const AddEditModal: FC<AddEditModalProps> = ({ isOpen, onClose, onSave, i
   const [intervalMinutes, setIntervalMinutes] = useState(5);
   const [expectedStatusCode, setExpectedStatusCode] = useState(200);
   const [timeoutMs, setTimeoutMs] = useState(10000);
+  const [failureThreshold, setFailureThreshold] = useState(2);
+  const [recoveryThreshold, setRecoveryThreshold] = useState(2);
   const [webhookUrl, setWebhookUrl] = useState('');
   const [alertEmail, setAlertEmail] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (initialData) {
@@ -26,6 +31,8 @@ export const AddEditModal: FC<AddEditModalProps> = ({ isOpen, onClose, onSave, i
       setIntervalMinutes(initialData.intervalMinutes ?? 5);
       setExpectedStatusCode(initialData.expectedStatusCode ?? 200);
       setTimeoutMs(initialData.timeoutMs ?? 10000);
+      setFailureThreshold(initialData.failureThreshold ?? 2);
+      setRecoveryThreshold(initialData.recoveryThreshold ?? 2);
       setWebhookUrl(initialData.webhookUrl ?? '');
       setAlertEmail(initialData.alertEmail ?? '');
     } else {
@@ -34,13 +41,34 @@ export const AddEditModal: FC<AddEditModalProps> = ({ isOpen, onClose, onSave, i
       setIntervalMinutes(5);
       setExpectedStatusCode(200);
       setTimeoutMs(10000);
+      setFailureThreshold(2);
+      setRecoveryThreshold(2);
       setWebhookUrl('');
       setAlertEmail('');
     }
     setError(null);
   }, [initialData, isOpen]);
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    nameInputRef.current?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isSubmitting) {
+        onClose();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isSubmitting, onClose]);
+
+  if (!isOpen) {
+    return null;
+  }
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -58,26 +86,51 @@ export const AddEditModal: FC<AddEditModalProps> = ({ isOpen, onClose, onSave, i
         intervalMinutes: Number(intervalMinutes),
         expectedStatusCode: Number(expectedStatusCode),
         timeoutMs: Number(timeoutMs),
+        failureThreshold: Number(failureThreshold),
+        recoveryThreshold: Number(recoveryThreshold),
         webhookUrl: webhookUrl.trim(),
         alertEmail: alertEmail.trim(),
       });
       onClose();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to save monitor';
-      setError(msg);
+      if (err instanceof ApiError) {
+        setError(`[${err.code}] ${err.message}`);
+      } else {
+        const msg = err instanceof Error ? err.message : 'Failed to save monitor';
+        setError(msg);
+      }
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="modal-overlay"
+      onClick={() => {
+        if (!isSubmitting) {
+          onClose();
+        }
+      }}
+    >
+      <div
+        className="modal-content"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-edit-modal-title"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-header">
-          <h2 className="modal-title">
+          <h2 id="add-edit-modal-title" className="modal-title">
             {initialData ? 'Edit Monitor' : 'Add New Endpoint Monitor'}
           </h2>
-          <button type="button" className="btn-icon" onClick={onClose}>
+          <button
+            type="button"
+            className="btn-icon"
+            onClick={onClose}
+            disabled={isSubmitting}
+            aria-label="Close modal"
+          >
             ✕
           </button>
         </div>
@@ -86,6 +139,7 @@ export const AddEditModal: FC<AddEditModalProps> = ({ isOpen, onClose, onSave, i
           <div className="modal-body">
             {error && (
               <div
+                role="alert"
                 style={{
                   background: 'rgba(255, 51, 102, 0.12)',
                   border: '1px solid rgba(255, 51, 102, 0.3)',
@@ -100,8 +154,12 @@ export const AddEditModal: FC<AddEditModalProps> = ({ isOpen, onClose, onSave, i
             )}
 
             <div className="form-group">
-              <label className="form-label">Service Name</label>
+              <label htmlFor="monitor-name" className="form-label">
+                Service Name
+              </label>
               <input
+                ref={nameInputRef}
+                id="monitor-name"
                 type="text"
                 className="form-input"
                 placeholder="e.g. Primary Payment API"
@@ -112,8 +170,11 @@ export const AddEditModal: FC<AddEditModalProps> = ({ isOpen, onClose, onSave, i
             </div>
 
             <div className="form-group">
-              <label className="form-label">Target URL</label>
+              <label htmlFor="monitor-url" className="form-label">
+                Target URL
+              </label>
               <input
+                id="monitor-url"
                 type="url"
                 className="form-input"
                 placeholder="https://api.example.com/health"
@@ -125,8 +186,11 @@ export const AddEditModal: FC<AddEditModalProps> = ({ isOpen, onClose, onSave, i
 
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Ping Interval (mins)</label>
+                <label htmlFor="monitor-interval" className="form-label">
+                  Check Interval (mins)
+                </label>
                 <input
+                  id="monitor-interval"
                   type="number"
                   className="form-input"
                   min="1"
@@ -137,8 +201,11 @@ export const AddEditModal: FC<AddEditModalProps> = ({ isOpen, onClose, onSave, i
               </div>
 
               <div className="form-group">
-                <label className="form-label">Expected Status Code</label>
+                <label htmlFor="monitor-status-code" className="form-label">
+                  Expected Status Code
+                </label>
                 <input
+                  id="monitor-status-code"
                   type="number"
                   className="form-input"
                   min="100"
@@ -149,9 +216,44 @@ export const AddEditModal: FC<AddEditModalProps> = ({ isOpen, onClose, onSave, i
               </div>
             </div>
 
+            <div className="form-row">
+              <div className="form-group">
+                <label htmlFor="monitor-failure-threshold" className="form-label">
+                  Failure Threshold (checks)
+                </label>
+                <input
+                  id="monitor-failure-threshold"
+                  type="number"
+                  className="form-input"
+                  min="1"
+                  max="10"
+                  value={failureThreshold}
+                  onChange={(e) => setFailureThreshold(Number(e.target.value))}
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="monitor-recovery-threshold" className="form-label">
+                  Recovery Threshold (checks)
+                </label>
+                <input
+                  id="monitor-recovery-threshold"
+                  type="number"
+                  className="form-input"
+                  min="1"
+                  max="10"
+                  value={recoveryThreshold}
+                  onChange={(e) => setRecoveryThreshold(Number(e.target.value))}
+                />
+              </div>
+            </div>
+
             <div className="form-group">
-              <label className="form-label">Timeout (milliseconds)</label>
+              <label htmlFor="monitor-timeout" className="form-label">
+                Timeout (milliseconds)
+              </label>
               <input
+                id="monitor-timeout"
                 type="number"
                 className="form-input"
                 min="1000"
@@ -163,8 +265,11 @@ export const AddEditModal: FC<AddEditModalProps> = ({ isOpen, onClose, onSave, i
             </div>
 
             <div className="form-group">
-              <label className="form-label">Slack/Discord Webhook URL (Optional)</label>
+              <label htmlFor="monitor-webhook" className="form-label">
+                Slack/Discord Webhook URL (Optional)
+              </label>
               <input
+                id="monitor-webhook"
                 type="url"
                 className="form-input"
                 placeholder="https://hooks.slack.com/services/..."
@@ -174,8 +279,11 @@ export const AddEditModal: FC<AddEditModalProps> = ({ isOpen, onClose, onSave, i
             </div>
 
             <div className="form-group">
-              <label className="form-label">Alert Notification Email (Optional)</label>
+              <label htmlFor="monitor-email" className="form-label">
+                Alert Notification Email (Optional)
+              </label>
               <input
+                id="monitor-email"
                 type="email"
                 className="form-input"
                 placeholder="ops-alerts@company.com"

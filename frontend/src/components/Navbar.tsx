@@ -50,6 +50,8 @@ export const Navbar: FC<NavbarProps> = ({
             className="btn-secondary"
             onClick={onToggleTheme}
             title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            aria-pressed={theme === 'light'}
             style={{ padding: '0.6rem' }}
           >
             {theme === 'dark' ? (
