@@ -4,16 +4,14 @@ title: Status API
 sidebar_position: 3
 ---
 
-# 💚 Status API
+# 💚 Service Status Endpoints
 
-## GET /api/status
-Returns the health status of the backend application itself. Used by monitoring and load balancers.
+Service health and readiness are exposed at the root health paths rather than `/api/status`:
 
-**Response `200 OK`**
-```json
-{
-  "status": "ok",
-  "uptime": 3600,
-  "timestamp": "2026-09-28T10:00:00.000Z"
-}
-```
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health/live` | Process liveness probe (`200 OK`) |
+| `GET` | `/health/ready` | Dependency readiness probe including MongoDB ping (`200 OK` or `503 Service Unavailable`) |
+| `GET` | `/health` | Backward-compatible basic health check (`200 OK`) |
+
+See [Health Checks API](/api-reference/endpoints/health-checks) for full response schemas and examples.
