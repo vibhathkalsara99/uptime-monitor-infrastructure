@@ -1,11 +1,17 @@
 import { Schema, model, type Document, type Types } from 'mongoose';
+import { ERROR_CATEGORIES, type ErrorCategory } from '../monitoring/types';
 
 export interface IPingLog {
   monitorId: Types.ObjectId;
   statusCode?: number;
   responseTimeMs: number;
   isUp: boolean;
+  errorCategory: ErrorCategory;
   errorMessage?: string;
+  startedAt?: Date;
+  completedAt?: Date;
+  redirectCount: number;
+  workerId?: string;
   timestamp: Date;
 }
 
@@ -31,7 +37,27 @@ const pingLogSchema = new Schema<IPingLogDocument>(
       type: Boolean,
       required: [true, 'isUp status flag is required'],
     },
+    errorCategory: {
+      type: String,
+      enum: ERROR_CATEGORIES,
+      default: 'NONE',
+    },
     errorMessage: {
+      type: String,
+      trim: true,
+    },
+    startedAt: {
+      type: Date,
+    },
+    completedAt: {
+      type: Date,
+    },
+    redirectCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    workerId: {
       type: String,
       trim: true,
     },
@@ -50,3 +76,22 @@ const pingLogSchema = new Schema<IPingLogDocument>(
 pingLogSchema.index({ monitorId: 1, timestamp: -1 });
 
 export const PingLog = model<IPingLogDocument>('PingLog', pingLogSchema);
+
+/**
+ * Optionally ensures a MongoDB TTL index on PingLog.timestamp when PING_LOG_TTL_DAYS is configured.
+ */
+export const ensurePingLogRetentionIndex = async (ttlDays?: number): Promise<void> => {
+  if (!ttlDays || ttlDays < 1) {
+    return;
+  }
+
+  const expireAfterSeconds = ttlDays * 24 * 60 * 60;
+  await PingLog.collection.createIndex(
+    { timestamp: 1 },
+    {
+      name: 'pinglog_timestamp_ttl',
+      expireAfterSeconds,
+      background: true,
+    },
+  );
+};

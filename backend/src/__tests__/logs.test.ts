@@ -12,6 +12,14 @@ interface LogsResponseBody {
     slaUptimePercentage: number;
     averageResponseTimeMs: number;
   };
+  pagination: {
+    page: number;
+    limit: number;
+    totalItems: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+  };
   data: Array<{
     _id: string;
     monitorId: string;
@@ -29,11 +37,9 @@ describe('Monitor Logs API', () => {
     expectedStatusCode: 200,
   };
 
-  it('should retrieve logs and calculate uptime for a monitor', async () => {
-    // 1. Create a monitor
+  it('should retrieve logs, calculate SLA stats, and return pagination metadata', async () => {
     const monitor = await Monitor.create(sampleMonitor);
 
-    // 2. Create some sample ping logs
     await PingLog.create([
       {
         monitorId: monitor._id,
@@ -65,7 +71,6 @@ describe('Monitor Logs API', () => {
       },
     ]);
 
-    // 3. Fetch logs via API
     const res = await request(app).get(`/api/monitors/${monitor._id.toString()}/logs`);
     const body = res.body as LogsResponseBody;
 
@@ -74,12 +79,41 @@ describe('Monitor Logs API', () => {
     expect(Array.isArray(body.data)).toBe(true);
     expect(body.data.length).toBe(4);
     expect(body.data[0]?.monitorId).toBe(monitor._id.toString());
+    expect(body.pagination).toEqual({
+      page: 1,
+      limit: 50,
+      totalItems: 4,
+      totalPages: 1,
+      hasNextPage: false,
+      hasPreviousPage: false,
+    });
 
-    expect(body.sla).toBeDefined();
     expect(body.sla.totalPings).toBe(4);
     expect(body.sla.successfulPings).toBe(3);
     expect(body.sla.failedPings).toBe(1);
     expect(body.sla.slaUptimePercentage).toBe(75);
     expect(body.sla.averageResponseTimeMs).toBe(178);
+
+    // Paginated slice & invalid limit sanitization
+    const page2Res = await request(app).get(
+      `/api/monitors/${monitor._id.toString()}/logs?page=2&limit=2`,
+    );
+    const page2Body = page2Res.body as LogsResponseBody;
+    expect(page2Res.status).toBe(200);
+    expect(page2Body.data).toHaveLength(2);
+    expect(page2Body.pagination).toEqual({
+      page: 2,
+      limit: 2,
+      totalItems: 4,
+      totalPages: 2,
+      hasNextPage: false,
+      hasPreviousPage: true,
+    });
+
+    const badLimitRes = await request(app).get(
+      `/api/monitors/${monitor._id.toString()}/logs?limit=abc`,
+    );
+    expect(badLimitRes.status).toBe(200);
+    expect((badLimitRes.body as LogsResponseBody).pagination.limit).toBe(50);
   });
 });
