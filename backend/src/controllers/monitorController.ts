@@ -1,6 +1,14 @@
 import type { Request, Response } from 'express';
-import { Monitor, PingLog } from '../models';
 import { isValidObjectId } from 'mongoose';
+import { getEnvConfig } from '../config/env';
+import { Monitor, PingLog } from '../models';
+import { getScheduleLifecycleHook } from '../monitoring/scheduleLifecycle';
+import {
+  SsrfPolicyError,
+  validateAndResolveTarget,
+  type DnsResolver,
+} from '../monitoring/urlPolicy';
+import { AppError } from '../utils/appError';
 
 interface CreateMonitorBody {
   name?: string;
@@ -8,6 +16,8 @@ interface CreateMonitorBody {
   intervalMinutes?: number;
   expectedStatusCode?: number;
   timeoutMs?: number;
+  failureThreshold?: number;
+  recoveryThreshold?: number;
   webhookUrl?: string;
   alertEmail?: string;
 }
@@ -18,10 +28,103 @@ interface UpdateMonitorBody {
   intervalMinutes?: number;
   expectedStatusCode?: number;
   timeoutMs?: number;
+  failureThreshold?: number;
+  recoveryThreshold?: number;
   isActive?: boolean;
   webhookUrl?: string;
   alertEmail?: string;
 }
+
+interface PaginationMetadata {
+  readonly page: number;
+  readonly limit: number;
+  readonly totalItems: number;
+  readonly totalPages: number;
+  readonly hasNextPage: boolean;
+  readonly hasPreviousPage: boolean;
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+let customDnsResolver: DnsResolver | undefined;
+
+export const setMonitorTargetDnsResolver = (resolver?: DnsResolver): void => {
+  customDnsResolver = resolver;
+};
+
+export const resetMonitorTargetDnsResolver = (): void => {
+  customDnsResolver = undefined;
+};
+
+const parsePagination = (
+  req: Request,
+  defaultLimit: number,
+  maxLimit: number,
+): { readonly page: number; readonly limit: number; readonly skip: number } => {
+  const rawPage = typeof req.query.page === 'string' ? req.query.page : '1';
+  const rawLimit = typeof req.query.limit === 'string' ? req.query.limit : String(defaultLimit);
+
+  const parsedPage = Number.parseInt(rawPage, 10);
+  const parsedLimit = Number.parseInt(rawLimit, 10);
+
+  const page = Number.isNaN(parsedPage) || parsedPage < 1 ? 1 : parsedPage;
+  const limit = Number.isNaN(parsedLimit)
+    ? defaultLimit
+    : Math.min(Math.max(parsedLimit, 1), maxLimit);
+
+  return {
+    page,
+    limit,
+    skip: (page - 1) * limit,
+  };
+};
+
+const buildPaginationMetadata = (
+  page: number,
+  limit: number,
+  totalItems: number,
+): PaginationMetadata => {
+  const totalPages = totalItems > 0 ? Math.ceil(totalItems / limit) : 0;
+  return {
+    page,
+    limit,
+    totalItems,
+    totalPages,
+    hasNextPage: page < totalPages,
+    hasPreviousPage: page > 1,
+  };
+};
+
+const validateMonitorTargetUrl = async (rawUrl: string, fieldLabel: string): Promise<string> => {
+  const config = getEnvConfig();
+  try {
+    const resolved = await validateAndResolveTarget(rawUrl, {
+      isProduction: config.isProduction,
+      allowPrivateTargets: config.ssrfAllowPrivateTargets,
+      allowedPorts: config.ssrfAllowedPorts,
+      ...(customDnsResolver ? { dnsResolver: customDnsResolver } : {}),
+    });
+    return resolved.normalizedUrl;
+  } catch (err: unknown) {
+    if (err instanceof SsrfPolicyError) {
+      throw AppError.badRequest(`${fieldLabel}: ${err.message}`, err.reason);
+    }
+    throw err;
+  }
+};
+
+const validateOptionalEmail = (email: string): void => {
+  if (email.length > 0 && !EMAIL_PATTERN.test(email)) {
+    throw AppError.badRequest('Please provide a valid alert email address.', 'VALIDATION_ERROR');
+  }
+};
+
+const requireValidObjectId = (id: string | undefined): string => {
+  if (!id || !isValidObjectId(id)) {
+    throw AppError.badRequest('Invalid monitor ID format.', 'INVALID_ID');
+  }
+  return id;
+};
 
 // ─────────────────────────────────────────────────────────────
 // POST /api/monitors — Create a new monitor
@@ -29,37 +132,49 @@ interface UpdateMonitorBody {
 export const createMonitor = async (req: Request, res: Response): Promise<void> => {
   const body = req.body as CreateMonitorBody;
   const name = body.name?.trim();
-  const url = body.url?.trim();
-  const intervalMinutes = body.intervalMinutes;
-  const expectedStatusCode = body.expectedStatusCode;
-  const timeoutMs = body.timeoutMs;
-  const webhookUrl = body.webhookUrl?.trim();
+  const rawUrl = body.url?.trim();
+  const rawWebhookUrl = body.webhookUrl?.trim();
   const alertEmail = body.alertEmail?.trim();
 
-  if (!name || !url) {
-    res.status(400).json({
-      status: 'error',
-      message: 'Monitor name and URL are required.',
-    });
-    return;
+  if (!name || !rawUrl) {
+    throw AppError.badRequest('Monitor name and URL are required.', 'VALIDATION_ERROR');
+  }
+
+  const validatedUrl = await validateMonitorTargetUrl(rawUrl, 'Target URL');
+  const validatedWebhookUrl =
+    rawWebhookUrl && rawWebhookUrl.length > 0
+      ? await validateMonitorTargetUrl(rawWebhookUrl, 'Webhook URL')
+      : undefined;
+
+  if (alertEmail) {
+    validateOptionalEmail(alertEmail);
   }
 
   const createPayload: Record<string, unknown> = {
     name,
-    url,
-    intervalMinutes: intervalMinutes ?? 5,
-    expectedStatusCode: expectedStatusCode ?? 200,
-    timeoutMs: timeoutMs ?? 10000,
+    url: validatedUrl,
+    intervalMinutes: body.intervalMinutes ?? 5,
+    expectedStatusCode: body.expectedStatusCode ?? 200,
+    timeoutMs: body.timeoutMs ?? 10000,
+    failureThreshold: body.failureThreshold ?? 2,
+    recoveryThreshold: body.recoveryThreshold ?? 2,
+    nextCheckAt: new Date(),
   };
 
-  if (webhookUrl) {
-    createPayload.webhookUrl = webhookUrl;
+  if (validatedWebhookUrl) {
+    createPayload.webhookUrl = validatedWebhookUrl;
   }
   if (alertEmail) {
     createPayload.alertEmail = alertEmail;
   }
 
   const newMonitor = await Monitor.create(createPayload);
+
+  await getScheduleLifecycleHook().onMonitorCreated({
+    monitorId: newMonitor._id.toString(),
+    intervalMinutes: newMonitor.intervalMinutes,
+    isActive: newMonitor.isActive,
+  });
 
   res.status(201).json({
     status: 'success',
@@ -68,20 +183,27 @@ export const createMonitor = async (req: Request, res: Response): Promise<void> 
 };
 
 // ─────────────────────────────────────────────────────────────
-// GET /api/monitors — List all monitors + overall system metrics
+// GET /api/monitors — List monitors (paginated) + global summary
 // ─────────────────────────────────────────────────────────────
-export const getMonitors = async (_req: Request, res: Response): Promise<void> => {
-  const monitors = await Monitor.find().sort({ createdAt: -1 });
+export const getMonitors = async (req: Request, res: Response): Promise<void> => {
+  const { page, limit, skip } = parsePagination(req, 50, 200);
 
-  const totalMonitors = monitors.length;
-  const upMonitors = monitors.filter((m) => m.status === 'UP').length;
-  const downMonitors = monitors.filter((m) => m.status === 'DOWN').length;
-  const activeMonitors = monitors.filter((m) => m.isActive).length;
+  const [allSummaryDocs, monitors] = await Promise.all([
+    Monitor.find({}, { status: 1, isActive: 1, uptimePercentage: 1 }).lean(),
+    Monitor.find().sort({ createdAt: -1 }).skip(skip).limit(limit),
+  ]);
+
+  const totalMonitors = allSummaryDocs.length;
+  const upMonitors = allSummaryDocs.filter((m) => m.status === 'UP').length;
+  const downMonitors = allSummaryDocs.filter((m) => m.status === 'DOWN').length;
+  const activeMonitors = allSummaryDocs.filter((m) => m.isActive).length;
 
   const overallUptimePercentage =
     totalMonitors > 0
-      ? parseFloat(
-          (monitors.reduce((acc, m) => acc + m.uptimePercentage, 0) / totalMonitors).toFixed(2),
+      ? Number.parseFloat(
+          (
+            allSummaryDocs.reduce((acc, m) => acc + (m.uptimePercentage ?? 100), 0) / totalMonitors
+          ).toFixed(2),
         )
       : 100;
 
@@ -94,6 +216,7 @@ export const getMonitors = async (_req: Request, res: Response): Promise<void> =
       downMonitors,
       overallUptimePercentage,
     },
+    pagination: buildPaginationMetadata(page, limit, totalMonitors),
     data: monitors,
   });
 };
@@ -102,24 +225,11 @@ export const getMonitors = async (_req: Request, res: Response): Promise<void> =
 // GET /api/monitors/:id — Get a single monitor by ID
 // ─────────────────────────────────────────────────────────────
 export const getMonitorById = async (req: Request, res: Response): Promise<void> => {
-  const id = req.params.id;
-
-  if (!isValidObjectId(id)) {
-    res.status(400).json({
-      status: 'error',
-      message: 'Invalid monitor ID format.',
-    });
-    return;
-  }
-
+  const id = requireValidObjectId(req.params.id);
   const monitor = await Monitor.findById(id);
 
   if (!monitor) {
-    res.status(404).json({
-      status: 'error',
-      message: 'Monitor not found.',
-    });
-    return;
+    throw AppError.notFound('Monitor not found.');
   }
 
   res.status(200).json({
@@ -129,37 +239,26 @@ export const getMonitorById = async (req: Request, res: Response): Promise<void>
 };
 
 // ─────────────────────────────────────────────────────────────
-// GET /api/monitors/:id/logs — Fetch historical ping logs & SLA stats
+// GET /api/monitors/:id/logs — Fetch paginated ping logs & SLA stats
 // ─────────────────────────────────────────────────────────────
 export const getMonitorLogs = async (req: Request, res: Response): Promise<void> => {
-  const id = req.params.id;
-  const limitParam = typeof req.query.limit === 'string' ? req.query.limit : '50';
-  const parsedLimit = parseInt(limitParam, 10);
-  const limit = Number.isNaN(parsedLimit) ? 50 : Math.min(Math.max(parsedLimit, 1), 500);
-
-  if (!isValidObjectId(id)) {
-    res.status(400).json({
-      status: 'error',
-      message: 'Invalid monitor ID format.',
-    });
-    return;
-  }
+  const id = requireValidObjectId(req.params.id);
+  const { page, limit, skip } = parsePagination(req, 50, 500);
 
   const monitor = await Monitor.findById(id);
   if (!monitor) {
-    res.status(404).json({
-      status: 'error',
-      message: 'Monitor not found.',
-    });
-    return;
+    throw AppError.notFound('Monitor not found.');
   }
 
-  const logs = await PingLog.find({ monitorId: id }).sort({ timestamp: -1 }).limit(limit);
+  const [totalItems, logs] = await Promise.all([
+    PingLog.countDocuments({ monitorId: id }),
+    PingLog.find({ monitorId: id }).sort({ timestamp: -1 }).skip(skip).limit(limit),
+  ]);
 
   const totalPings = logs.length;
   const successfulPings = logs.filter((l) => l.isUp).length;
   const slaUptimePercentage =
-    totalPings > 0 ? parseFloat(((successfulPings / totalPings) * 100).toFixed(2)) : 100;
+    totalPings > 0 ? Number.parseFloat(((successfulPings / totalPings) * 100).toFixed(2)) : 100;
   const averageResponseTimeMs =
     totalPings > 0
       ? Math.round(logs.reduce((acc, l) => acc + l.responseTimeMs, 0) / totalPings)
@@ -174,6 +273,7 @@ export const getMonitorLogs = async (req: Request, res: Response): Promise<void>
       slaUptimePercentage,
       averageResponseTimeMs,
     },
+    pagination: buildPaginationMetadata(page, limit, totalItems),
     data: logs,
   });
 };
@@ -182,32 +282,22 @@ export const getMonitorLogs = async (req: Request, res: Response): Promise<void>
 // PUT /api/monitors/:id — Update monitor configuration
 // ─────────────────────────────────────────────────────────────
 export const updateMonitor = async (req: Request, res: Response): Promise<void> => {
-  const id = req.params.id;
+  const id = requireValidObjectId(req.params.id);
   const body = req.body as UpdateMonitorBody;
 
-  if (!isValidObjectId(id)) {
-    res.status(400).json({
-      status: 'error',
-      message: 'Invalid monitor ID format.',
-    });
-    return;
-  }
-
   const monitor = await Monitor.findById(id);
-
   if (!monitor) {
-    res.status(404).json({
-      status: 'error',
-      message: 'Monitor not found.',
-    });
-    return;
+    throw AppError.notFound('Monitor not found.');
   }
+
+  const wasActive = monitor.isActive;
+  const previousInterval = monitor.intervalMinutes;
 
   if (body.name !== undefined) {
     monitor.name = body.name.trim();
   }
   if (body.url !== undefined) {
-    monitor.url = body.url.trim();
+    monitor.url = await validateMonitorTargetUrl(body.url.trim(), 'Target URL');
   }
   if (body.intervalMinutes !== undefined) {
     monitor.intervalMinutes = body.intervalMinutes;
@@ -218,17 +308,40 @@ export const updateMonitor = async (req: Request, res: Response): Promise<void> 
   if (body.timeoutMs !== undefined) {
     monitor.timeoutMs = body.timeoutMs;
   }
+  if (body.failureThreshold !== undefined) {
+    monitor.failureThreshold = body.failureThreshold;
+  }
+  if (body.recoveryThreshold !== undefined) {
+    monitor.recoveryThreshold = body.recoveryThreshold;
+  }
   if (body.isActive !== undefined) {
     monitor.isActive = body.isActive;
   }
   if (body.webhookUrl !== undefined) {
-    monitor.webhookUrl = body.webhookUrl.trim();
+    const trimmedHook = body.webhookUrl.trim();
+    monitor.webhookUrl =
+      trimmedHook.length > 0 ? await validateMonitorTargetUrl(trimmedHook, 'Webhook URL') : '';
   }
   if (body.alertEmail !== undefined) {
-    monitor.alertEmail = body.alertEmail.trim();
+    const trimmedEmail = body.alertEmail.trim();
+    validateOptionalEmail(trimmedEmail);
+    monitor.alertEmail = trimmedEmail;
+  }
+
+  // Schedule promptly when resumed or interval is changed
+  if ((!wasActive && monitor.isActive) || monitor.intervalMinutes !== previousInterval) {
+    monitor.nextCheckAt = new Date();
+    monitor.set('leaseOwner', undefined);
+    monitor.set('leaseExpiresAt', undefined);
   }
 
   await monitor.save();
+
+  await getScheduleLifecycleHook().onMonitorUpdated({
+    monitorId: monitor._id.toString(),
+    intervalMinutes: monitor.intervalMinutes,
+    isActive: monitor.isActive,
+  });
 
   res.status(200).json({
     status: 'success',
@@ -240,28 +353,16 @@ export const updateMonitor = async (req: Request, res: Response): Promise<void> 
 // DELETE /api/monitors/:id — Delete monitor & clear its ping logs
 // ─────────────────────────────────────────────────────────────
 export const deleteMonitor = async (req: Request, res: Response): Promise<void> => {
-  const id = req.params.id;
-
-  if (!isValidObjectId(id)) {
-    res.status(400).json({
-      status: 'error',
-      message: 'Invalid monitor ID format.',
-    });
-    return;
-  }
-
+  const id = requireValidObjectId(req.params.id);
   const monitor = await Monitor.findByIdAndDelete(id);
 
   if (!monitor) {
-    res.status(404).json({
-      status: 'error',
-      message: 'Monitor not found.',
-    });
-    return;
+    throw AppError.notFound('Monitor not found.');
   }
 
-  // Cascade delete associated ping logs
+  // Cascade delete associated ping logs and clean up external schedules
   await PingLog.deleteMany({ monitorId: id });
+  await getScheduleLifecycleHook().onMonitorDeleted(id);
 
   res.status(200).json({
     status: 'success',

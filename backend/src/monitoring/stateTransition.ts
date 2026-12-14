@@ -93,4 +93,3 @@ export const evaluateMonitorTransition = (
     ...(nextAlertedStatus !== undefined ? { nextAlertedStatus } : {}),
   };
 };
-
