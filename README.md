@@ -33,7 +33,7 @@ uptime-monitor-infrastructure/
 │   │   ├── routes/                    # /api/monitors Express router
 │   │   ├── services/alertService.ts   # SSRF-safe pinned-IP webhook & structured alert dispatcher
 │   │   ├── utils/                     # Structured JSON logger (redacted), AppError, asyncHandler
-│   │   └── __tests__/                 # Jest + Supertest + mongodb-memory-server test suites (100 tests)
+│   │   └── __tests__/                 # Jest + Supertest + mongodb-memory-server test suites (104 tests)
 │   ├── .env.example
 │   ├── jest.config.js
 │   ├── package.json
@@ -44,7 +44,7 @@ uptime-monitor-infrastructure/
 │   │   ├── services/api.ts            # Typed REST API client (ApiError, pagination, non-JSON safety)
 │   │   ├── utils/dateTime.ts          # Date, relative time & latency formatting helpers
 │   │   ├── types/monitor.ts           # Shared TypeScript interfaces
-│   │   ├── __tests__/                 # Vitest + React Testing Library unit & smoke tests (34 tests)
+│   │   ├── __tests__/                 # Vitest + React Testing Library unit & smoke tests (38 tests)
 │   │   ├── App.tsx
 │   │   └── main.tsx
 │   ├── .env.example
@@ -121,19 +121,25 @@ npm run dev
 ### Backend (`cd backend`)
 
 ```bash
-npm run type-check   # TypeScript strict check
-npm run lint         # ESLint + Prettier (--max-warnings=0)
-npm run build        # Compile dist/server.js and dist/worker.js
-npm test             # Jest + Supertest + mongodb-memory-server (11 suites, 100 tests)
+npm run qa            # Full gate: format:check + type-check + lint + build + test:coverage
+npm run type-check    # TypeScript strict check
+npm run lint          # ESLint + Prettier (--max-warnings=0)
+npm run build         # Compile dist/server.js and dist/worker.js
+npm test              # Jest + Supertest + mongodb-memory-server (12 suites, 104 tests)
+npm run test:coverage # Jest with enforced coverage thresholds
+npm run audit:prod    # Production dependency vulnerability check
 ```
 
 ### Frontend (`cd frontend`)
 
 ```bash
-npm run type-check   # TypeScript strict check
-npm run lint         # ESLint + Prettier (--max-warnings=0)
-npm run build        # Type-check + Vite production bundle
-npm test             # Vitest + React Testing Library (7 suites, 34 tests)
+npm run qa            # Full gate: format:check + type-check + lint + build + test:coverage
+npm run type-check    # TypeScript strict check
+npm run lint          # ESLint + Prettier (--max-warnings=0)
+npm run build         # Type-check + Vite production bundle
+npm test              # Vitest + React Testing Library (8 suites, 38 tests)
+npm run test:coverage # Vitest v8 coverage with enforced thresholds
+npm run audit:prod    # Production dependency vulnerability check
 ```
 
 ### Documentation (`cd docs`)
