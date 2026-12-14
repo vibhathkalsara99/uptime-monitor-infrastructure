@@ -12,7 +12,7 @@ import {
 } from './urlPolicy';
 
 const DEFAULT_MAX_REDIRECTS = 5;
-const DEFAULT_MAX_RESPONSE_BYTES = 65536;
+const DEFAULT_MAX_RESPONSE_BYTES = 0;
 const DEFAULT_USER_AGENT = 'NexPulse-Monitor/2.0';
 const REDIRECT_STATUS_CODES = new Set<number>([301, 302, 303, 307, 308]);
 const SENSITIVE_REQUEST_HEADERS = new Set<string>([

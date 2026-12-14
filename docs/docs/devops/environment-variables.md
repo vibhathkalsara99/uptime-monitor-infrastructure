@@ -25,7 +25,7 @@ Copy `backend/.env.example` to `backend/.env` before starting the API or worker.
 | `SSRF_ALLOW_PRIVATE_TARGETS` | No | `false` | Boolean (`true`/`false`). **Rejected at startup in `production`.** Even when `true` in local dev, cloud metadata (`169.254.169.254`, `fd00:ec2::254`) remains unconditionally blocked. |
 | `SSRF_ALLOWED_PORTS` | No | `80,443` | Comma-separated allowlist of target ports (`1..65535`). |
 | `PROBE_MAX_REDIRECTS` | No | `5` | Integer `0..20`. Maximum redirect hops followed per check. |
-| `PROBE_MAX_RESPONSE_BYTES` | No | `65536` | Integer `0..1048576`. Max response body bytes read per probe. |
+| `PROBE_MAX_RESPONSE_BYTES` | No | `0` | Integer `0..1048576`. Max response body bytes read per probe (`0` checks status and headers only without downloading the body). |
 | `PROBE_MAX_RETRIES` | No | `1` | Integer `0..3`. Retries strictly for transient transport errors (`TIMEOUT`, `DNS_ERROR`, `CONNECTION_ERROR`). |
 | `PROBE_RETRY_BACKOFF_MS` | No | `1000` | Integer `100..30000`. Base backoff delay between transient retries. |
 | `WORKER_MAX_CONCURRENCY` | No | `10` | Integer `1..100`. Max concurrent in-flight monitor checks per worker. |

@@ -277,7 +277,7 @@ export const loadEnvConfig = (rawEnv: NodeJS.ProcessEnv = process.env): EnvConfi
   );
   const probeMaxResponseBytes = parseInteger(
     rawEnv.PROBE_MAX_RESPONSE_BYTES,
-    65536,
+    0,
     0,
     1048576,
     'PROBE_MAX_RESPONSE_BYTES',
