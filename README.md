@@ -40,10 +40,11 @@ uptime-monitor-infrastructure/
 │   └── tsconfig.json
 ├── frontend/                          # React 18 + TypeScript + Vite dashboard SPA
 │   ├── src/
-│   │   ├── components/                # Navbar, SummaryBar, MonitorCard, AddEditModal, LogsModal
-│   │   ├── services/api.ts            # REST API client
+│   │   ├── components/                # Navbar, SummaryBar, MonitorCard, AddEditModal, LogsModal, ResponseTimeChart, ConfirmModal, PaginationControls
+│   │   ├── services/api.ts            # Typed REST API client (ApiError, pagination, non-JSON safety)
+│   │   ├── utils/dateTime.ts          # Date, relative time & latency formatting helpers
 │   │   ├── types/monitor.ts           # Shared TypeScript interfaces
-│   │   ├── __tests__/                 # Vitest + React Testing Library unit tests (22 tests)
+│   │   ├── __tests__/                 # Vitest + React Testing Library unit & smoke tests (34 tests)
 │   │   ├── App.tsx
 │   │   └── main.tsx
 │   ├── .env.example
@@ -132,7 +133,7 @@ npm test             # Jest + Supertest + mongodb-memory-server (11 suites, 100 
 npm run type-check   # TypeScript strict check
 npm run lint         # ESLint + Prettier (--max-warnings=0)
 npm run build        # Type-check + Vite production bundle
-npm test             # Vitest + React Testing Library (3 suites, 22 tests)
+npm test             # Vitest + React Testing Library (7 suites, 34 tests)
 ```
 
 ### Documentation (`cd docs`)
@@ -145,7 +146,9 @@ npm run build        # Build static docs site
 
 ---
 
-## Current Architecture (Phase 2 Complete)
+## Current Architecture (Phase 3 Complete)
+
+- **Accessible Dashboard & Workflows (`frontend/`):** Full monitor CRUD with threshold controls (`failureThreshold`/`recoveryThreshold`), server-backed pagination for monitors and check history, SVG response-time history charts, accessible `ConfirmModal` & `aria-live` toast feedback (zero `window.confirm`/`alert`), keyboard navigation (`Escape`, skip-link, `:focus-visible`), and mobile-responsive layouts.
 
 - **Decoupled API & Worker:** `server.ts` serves REST API requests only; `worker.ts` runs scheduling, dispatching, probing, persistence, and alerting independently.
 - **Provider-Independent Scheduling & Dispatching:** `MonitoringScheduler` claims due monitors (`nextCheckAt <= now`) via expiring atomic MongoDB leases with symmetric jitter and single catch-up on missed checks; `CheckDispatcher` (`LocalJobDispatcher`) enforces global concurrency and graceful draining — designed so Phase 7 AWS EventBridge Scheduler + SQS swaps in without rewriting probe or state logic.
