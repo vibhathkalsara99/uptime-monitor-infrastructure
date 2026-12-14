@@ -121,4 +121,3 @@ describe('Database Health Check', () => {
     expect(result.latencyMs).toBeGreaterThanOrEqual(0);
   });
 });
-
