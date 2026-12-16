@@ -148,6 +148,7 @@ const sidebars: SidebarsConfig = {
         'adr/ADR-004-docker-for-local-db',
         'adr/ADR-005-decoupled-monitoring-worker',
         'adr/ADR-006-ssrf-protection-and-pinned-ip-probing',
+        'adr/ADR-007-containerization-and-compose-topology',
       ],
     },
   ],
