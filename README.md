@@ -33,7 +33,9 @@ uptime-monitor-infrastructure/
 │   │   ├── routes/                    # /api/monitors Express router
 │   │   ├── services/alertService.ts   # SSRF-safe pinned-IP webhook & structured alert dispatcher
 │   │   ├── utils/                     # Structured JSON logger (redacted), AppError, asyncHandler
-│   │   └── __tests__/                 # Jest + Supertest + mongodb-memory-server test suites (104 tests)
+│   │   └── __tests__/                 # Jest + Supertest + mongodb-memory-server test suites (105 tests)
+│   ├── Dockerfile                     # Multi-stage, multi-target non-root image (api & worker)
+│   ├── .dockerignore
 │   ├── .env.example
 │   ├── jest.config.js
 │   ├── package.json
@@ -47,13 +49,18 @@ uptime-monitor-infrastructure/
 │   │   ├── __tests__/                 # Vitest + React Testing Library unit & smoke tests (38 tests)
 │   │   ├── App.tsx
 │   │   └── main.tsx
+│   ├── Dockerfile                     # Multi-stage build → unprivileged Nginx (port 8080)
+│   ├── nginx.conf                     # SPA routing + /api & /health reverse proxy + /nginx-health
+│   ├── .dockerignore
 │   ├── .env.example
 │   ├── .eslintrc.cjs
 │   ├── package.json
 │   └── vite.config.ts
 ├── docs/                              # Docusaurus 3 documentation site & ADRs
 ├── .github/workflows/                 # GitHub Actions (docs deployment)
-├── docker-compose.yml                 # Local MongoDB 7 + Mongo Express
+├── docker-compose.yml                 # Full-stack local dev Compose (mongo, mongo-express, api, worker, frontend)
+├── docker-compose.prod.yml            # Hardened production Compose (private networks, no dev tools, required secrets)
+├── .env.production.example            # Production Compose environment template
 └── README.md
 ```
 
@@ -67,23 +74,42 @@ uptime-monitor-infrastructure/
 - [npm](https://www.npmjs.com/) v9+
 - [Docker](https://www.docker.com/) & Docker Compose v2
 
-### 1. Start MongoDB & Mongo Express
+### Option A — One-Command Full Stack with Docker Compose (Recommended)
 
 ```bash
-docker compose up -d
+# Build and start MongoDB, Mongo Express, API, Worker, and Frontend
+docker compose up -d --build
+
+# Verify all services are healthy
+docker compose ps
+```
+
+- **Dashboard UI (Nginx SPA + API proxy):** `http://localhost:8080`
+- **Backend API:** `http://localhost:5000` (`/health/live`, `/health/ready`)
+- **Mongo Express (Dev DB UI):** `http://localhost:8081`
+- **Stop containers (keeps DB volumes):** `docker compose down`
+
+For hardened production deployments (no `mongo-express`, required secrets, private internal MongoDB network, immutable image tags), see [docker-compose.prod.yml](./docker-compose.prod.yml), [.env.production.example](./.env.production.example), and `docs/docs/devops/docker.md`.
+
+### Option B — Local Node.js Development (Hot Reload)
+
+#### 1. Start MongoDB & Mongo Express Only
+
+```bash
+docker compose up -d mongo mongo-express
 ```
 
 - **MongoDB:** `mongodb://admin:secret@localhost:27017/uptime_monitor?authSource=admin`
 - **Mongo Express (Dev UI):** `http://localhost:8081`
 
-### 2. Configure Environment Variables
+#### 2. Configure Environment Variables
 
 ```bash
 cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 ```
 
-### 3. Start the Backend API Server (Terminal 1)
+#### 3. Start the Backend API Server (Terminal 1)
 
 ```bash
 cd backend
@@ -95,7 +121,7 @@ npm run dev
 - Liveness probe: `http://localhost:5000/health/live`
 - Readiness probe (MongoDB ping): `http://localhost:5000/health/ready`
 
-### 4. Start the Standalone Monitoring Worker (Terminal 2)
+#### 4. Start the Standalone Monitoring Worker (Terminal 2)
 
 ```bash
 cd backend
@@ -104,7 +130,7 @@ npm run dev:worker
 
 - Runs independently from the API server, claims due monitors via atomic MongoDB leases, executes pinned-IP SSRF-safe HTTP checks with bounded concurrency, persists `PingLog` history, and dispatches threshold-confirmed alerts.
 
-### 5. Start the Frontend Dashboard (Terminal 3)
+#### 5. Start the Frontend Dashboard (Terminal 3)
 
 ```bash
 cd frontend
@@ -125,7 +151,7 @@ npm run qa            # Full gate: format:check + type-check + lint + build + te
 npm run type-check    # TypeScript strict check
 npm run lint          # ESLint + Prettier (--max-warnings=0)
 npm run build         # Compile dist/server.js and dist/worker.js
-npm test              # Jest + Supertest + mongodb-memory-server (12 suites, 104 tests)
+npm test              # Jest + Supertest + mongodb-memory-server (12 suites, 105 tests)
 npm run test:coverage # Jest with enforced coverage thresholds
 npm run audit:prod    # Production dependency vulnerability check
 ```
@@ -152,8 +178,10 @@ npm run build        # Build static docs site
 
 ---
 
-## Current Architecture (Phase 3 Complete)
+## Current Architecture (Phase 5 Complete)
 
+- **Hardened Docker Containerization (`Dockerfile`, `docker-compose.yml`, `docker-compose.prod.yml`):** Separate multi-stage, non-root Alpine images for `api` (`node`), `worker` (`node` with zero-port heartbeat health check), and `frontend` (`nginx-unprivileged` serving the SPA + reverse-proxying `/api/*` and `/health/*`). Production Compose enforces fail-fast secrets, immutable tagged images, read-only root filesystems, dropped capabilities, log rotation, resource limits, and 3-network segmentation (`internal: true` MongoDB network).
+- **Automated Quality Gates (`npm run qa`):** Backend (12 suites, 105 tests) and Frontend (8 suites, 38 tests) enforce Prettier, TypeScript strict checks, ESLint `--max-warnings=0`, production builds, and coverage thresholds.
 - **Accessible Dashboard & Workflows (`frontend/`):** Full monitor CRUD with threshold controls (`failureThreshold`/`recoveryThreshold`), server-backed pagination for monitors and check history, SVG response-time history charts, accessible `ConfirmModal` & `aria-live` toast feedback (zero `window.confirm`/`alert`), keyboard navigation (`Escape`, skip-link, `:focus-visible`), and mobile-responsive layouts.
 
 - **Decoupled API & Worker:** `server.ts` serves REST API requests only; `worker.ts` runs scheduling, dispatching, probing, persistence, and alerting independently.
