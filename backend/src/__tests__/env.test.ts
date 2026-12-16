@@ -19,6 +19,7 @@ describe('Environment Configuration Validation', () => {
     expect(config.corsOrigins).toEqual(['http://localhost:5173']);
     expect(config.logLevel).toBe('debug');
     expect(config.shutdownTimeoutMs).toBe(10000);
+    expect(config.probeMaxResponseBytes).toBe(0);
     expect(config.alertEmail).toBeUndefined();
   });
 

@@ -1,0 +1,23 @@
+# Dependencies & build artifacts
+node_modules
+dist
+build
+coverage
+.vite
+*.tsbuildinfo
+
+# Local environment & secrets
+.env
+.env.*
+
+# Tests & QA tooling config
+src/__tests__
+.eslintrc*
+.prettierrc*
+
+# Logs & misc
+*.log
+.git
+.gitignore
+README.md
+

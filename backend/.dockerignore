@@ -1,0 +1,23 @@
+# Dependencies & build artifacts
+node_modules
+dist
+build
+coverage
+*.tsbuildinfo
+
+# Local environment & secrets (never bake secrets into Docker images)
+.env
+.env.*
+
+# Tests & QA tooling config
+src/__tests__
+jest.config.js
+.eslintrc*
+.prettierrc*
+
+# Logs & misc
+*.log
+.git
+.gitignore
+README.md
+

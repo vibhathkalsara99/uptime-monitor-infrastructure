@@ -1,7 +1,15 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import type { Server } from 'node:http';
 import { createShutdownHandler } from '../server';
 import { createLogger } from '../utils/logger';
-import { createWorkerShutdownHandler } from '../worker';
+import {
+  clearWorkerHeartbeat,
+  createWorkerShutdownHandler,
+  isWorkerHeartbeatFresh,
+  writeWorkerHeartbeat,
+} from '../worker';
 
 describe('Graceful Shutdown Lifecycle', () => {
   it('closes HTTP server, stops background work, disconnects DB, and exits with 0', async () => {
@@ -166,5 +174,42 @@ describe('Monitoring Worker Graceful Shutdown Lifecycle', () => {
 
     await shutdown('SIGTERM');
     expect(exit).toHaveBeenCalledWith(1);
+  });
+
+  it('writes, validates freshness of, and clears the worker heartbeat file on shutdown', async () => {
+    const heartbeatFile = path.join(os.tmpdir(), `nexpulse-worker-hb-test-${Date.now()}.json`);
+    const exit = jest.fn();
+
+    try {
+      expect(isWorkerHeartbeatFresh(heartbeatFile, 30_000)).toBe(false);
+      expect(writeWorkerHeartbeat(heartbeatFile, 'worker-test-1')).toBe(true);
+      expect(isWorkerHeartbeatFresh(heartbeatFile, 30_000)).toBe(true);
+
+      const content = JSON.parse(fs.readFileSync(heartbeatFile, 'utf8')) as {
+        workerId: string;
+        timestamp: string;
+      };
+      expect(content.workerId).toBe('worker-test-1');
+      expect(Number.isNaN(Date.parse(content.timestamp))).toBe(false);
+
+      // Simulate stale heartbeat far in the future
+      expect(isWorkerHeartbeatFresh(heartbeatFile, 1000, Date.now() + 60_000)).toBe(false);
+
+      const shutdown = createWorkerShutdownHandler({
+        stopScheduler: () => Promise.resolve(),
+        dispatcher: { drain: () => Promise.resolve() },
+        disconnectDb: () => Promise.resolve(),
+        logger: createLogger({ minLevel: 'error', sink: () => undefined }),
+        timeoutMs: 5000,
+        onShutdownComplete: () => clearWorkerHeartbeat(heartbeatFile),
+        exit,
+      });
+
+      await shutdown('SIGTERM');
+      expect(exit).toHaveBeenCalledWith(0);
+      expect(fs.existsSync(heartbeatFile)).toBe(false);
+    } finally {
+      clearWorkerHeartbeat(heartbeatFile);
+    }
   });
 });

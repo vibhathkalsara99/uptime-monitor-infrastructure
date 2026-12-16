@@ -8,6 +8,7 @@ export interface MonitoringSchedulerOptions {
   readonly tickIntervalMs: number;
   readonly leaseDurationMs: number;
   readonly logger?: Logger;
+  readonly onTickSuccess?: (dispatched: number) => void;
 }
 
 /**
@@ -31,6 +32,7 @@ export class MonitoringScheduler {
   private readonly tickIntervalMs: number;
   private readonly leaseDurationMs: number;
   private readonly log: Logger;
+  private readonly onTickSuccess: ((dispatched: number) => void) | undefined;
   private timer: NodeJS.Timeout | null = null;
   private isTicking = false;
   private isRunning = false;
@@ -42,6 +44,7 @@ export class MonitoringScheduler {
     this.tickIntervalMs = Math.max(100, options.tickIntervalMs);
     this.leaseDurationMs = Math.max(5000, options.leaseDurationMs);
     this.log = options.logger ?? logger;
+    this.onTickSuccess = options.onTickSuccess;
   }
 
   public start(): void {
@@ -90,6 +93,7 @@ export class MonitoringScheduler {
       try {
         const slots = this.dispatcher.getAvailableSlots();
         if (slots <= 0) {
+          this.onTickSuccess?.(0);
           return 0;
         }
 
@@ -149,6 +153,7 @@ export class MonitoringScheduler {
 
           dispatched += 1;
         }
+        this.onTickSuccess?.(dispatched);
       } catch (err: unknown) {
         this.log.error('Error during scheduler tick', {
           workerId: this.workerId,
