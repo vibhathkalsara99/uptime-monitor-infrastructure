@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
 import os from 'node:os';
 import { connectDatabase, disconnectDatabase } from './config/database';
 import { loadEnvConfig } from './config/env';
@@ -9,6 +10,43 @@ import { createMonitorJobProcessor } from './monitoring/resultProcessor';
 import { computeLeaseDurationMs, MonitoringScheduler } from './monitoring/scheduler';
 import { createLogger, type Logger } from './utils/logger';
 
+export const DEFAULT_WORKER_HEARTBEAT_FILE = '/tmp/nexpulse-worker-heartbeat';
+
+export const writeWorkerHeartbeat = (filePath: string, workerId: string, log?: Logger): boolean => {
+  try {
+    const payload = JSON.stringify({
+      workerId,
+      timestamp: new Date().toISOString(),
+    });
+    fs.writeFileSync(filePath, payload, { encoding: 'utf8' });
+    return true;
+  } catch (error: unknown) {
+    log?.warn('Failed to write worker heartbeat file', { filePath, workerId, error });
+    return false;
+  }
+};
+
+export const clearWorkerHeartbeat = (filePath: string): void => {
+  try {
+    fs.unlinkSync(filePath);
+  } catch {
+    // Ignore missing or already-removed heartbeat file
+  }
+};
+
+export const isWorkerHeartbeatFresh = (
+  filePath: string,
+  maxAgeMs: number,
+  nowMs: number = Date.now(),
+): boolean => {
+  try {
+    const stats = fs.statSync(filePath);
+    return nowMs - stats.mtimeMs <= maxAgeMs;
+  } catch {
+    return false;
+  }
+};
+
 export interface WorkerShutdownDependencies {
   readonly stopScheduler: () => Promise<void>;
   readonly dispatcher: Pick<CheckDispatcher, 'drain'>;
@@ -16,6 +54,7 @@ export interface WorkerShutdownDependencies {
   readonly logger: Logger;
   readonly timeoutMs: number;
   readonly exit: (code: number) => void;
+  readonly onShutdownComplete?: () => void;
 }
 
 const MAX_MONITOR_TIMEOUT_MS = 60_000;
@@ -43,6 +82,7 @@ export const createWorkerShutdownHandler = (
       await deps.stopScheduler();
       await deps.dispatcher.drain(deps.timeoutMs);
       await deps.disconnectDb();
+      deps.onShutdownComplete?.();
 
       deps.logger.info('Monitoring worker shutdown completed cleanly', { signal });
       deps.exit(0);
@@ -100,15 +140,22 @@ export const startWorker = async (): Promise<WorkerRuntime> => {
       config.probeRetryBackoffMs,
     );
 
+    const heartbeatFile =
+      process.env.WORKER_HEARTBEAT_FILE?.trim() || DEFAULT_WORKER_HEARTBEAT_FILE;
+
     const scheduler = new MonitoringScheduler({
       workerId,
       dispatcher,
       tickIntervalMs: config.schedulerTickMs,
       leaseDurationMs,
       logger: workerLogger,
+      onTickSuccess: (): void => {
+        writeWorkerHeartbeat(heartbeatFile, workerId, workerLogger);
+      },
     });
 
     scheduler.start();
+    writeWorkerHeartbeat(heartbeatFile, workerId, workerLogger);
 
     workerLogger.info('NexPulse monitoring worker started', {
       workerId,
@@ -124,6 +171,9 @@ export const startWorker = async (): Promise<WorkerRuntime> => {
       disconnectDb: disconnectDatabase,
       logger: workerLogger,
       timeoutMs: config.shutdownTimeoutMs,
+      onShutdownComplete: () => {
+        clearWorkerHeartbeat(heartbeatFile);
+      },
       exit: (code: number) => {
         process.exit(code);
       },
