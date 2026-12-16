@@ -1,0 +1,180 @@
+# ============================================================
+# NexPulse — Production Docker Compose
+# ============================================================
+# Differences from development docker-compose.yml:
+#   - Excludes development tools (no mongo-express).
+#   - Excludes insecure defaults: all secrets & IMAGE_TAG are required.
+#   - Uses pre-built immutable tagged images (never builds on prod hosts).
+#   - Isolates MongoDB on an internal-only Docker network with zero host ports.
+#   - Binds frontend to 127.0.0.1 only (intended behind host Nginx + TLS).
+#   - Enforces read-only root filesystems, dropped capabilities, and SSRF hardening.
+#
+# Usage:
+#   cp .env.production.example .env.production  # fill in strong secrets
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d
+# ============================================================
+
+x-logging: &prod-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  # ──────────────────────────────────────────────────────────
+  # MongoDB — Strictly private, zero host ports, persistent storage
+  # ──────────────────────────────────────────────────────────
+  mongo:
+    image: mongo:7.0
+    container_name: nexpulse_prod_mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:?MONGO_ROOT_USER is required}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}
+      MONGO_INITDB_DATABASE: ${MONGO_DB:?MONGO_DB is required}
+    volumes:
+      - mongo_data:/data/db
+      - mongo_config:/data/configdb
+    networks:
+      - nexpulse_data
+    logging: *prod-logging
+    mem_limit: 512m
+    cpus: 0.75
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+
+  # ──────────────────────────────────────────────────────────
+  # Backend API — Internal only (proxied via frontend Nginx)
+  # ──────────────────────────────────────────────────────────
+  api:
+    image: ${IMAGE_REGISTRY:-nexpulse}/nexpulse-api:${IMAGE_TAG:?IMAGE_TAG is required (e.g., git SHA or release tag)}
+    container_name: nexpulse_prod_api
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SHUTDOWN_TIMEOUT_MS: ${SHUTDOWN_TIMEOUT_MS:-15000}
+      MONGO_URI: mongodb://${MONGO_ROOT_USER:?MONGO_ROOT_USER is required}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongo:27017/${MONGO_DB:?MONGO_DB is required}?authSource=admin
+      CORS_ORIGIN: ${CORS_ORIGIN:?CORS_ORIGIN is required (explicit https:// origin)}
+      SSRF_ALLOW_PRIVATE_TARGETS: "false"
+      SSRF_ALLOWED_PORTS: ${SSRF_ALLOWED_PORTS:-80,443}
+      PROBE_MAX_REDIRECTS: ${PROBE_MAX_REDIRECTS:-5}
+      PROBE_MAX_RESPONSE_BYTES: ${PROBE_MAX_RESPONSE_BYTES:-0}
+      PROBE_MAX_RETRIES: ${PROBE_MAX_RETRIES:-1}
+      PROBE_RETRY_BACKOFF_MS: ${PROBE_RETRY_BACKOFF_MS:-1000}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - nexpulse_data
+      - nexpulse_edge
+    logging: *prod-logging
+    mem_limit: 384m
+    cpus: 0.50
+
+  # ──────────────────────────────────────────────────────────
+  # Monitoring Worker — No inbound ports, isolated egress
+  # ──────────────────────────────────────────────────────────
+  worker:
+    image: ${IMAGE_REGISTRY:-nexpulse}/nexpulse-worker:${IMAGE_TAG:?IMAGE_TAG is required (e.g., git SHA or release tag)}
+    container_name: nexpulse_prod_worker
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SHUTDOWN_TIMEOUT_MS: ${SHUTDOWN_TIMEOUT_MS:-15000}
+      MONGO_URI: mongodb://${MONGO_ROOT_USER:?MONGO_ROOT_USER is required}:${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}@mongo:27017/${MONGO_DB:?MONGO_DB is required}?authSource=admin
+      CORS_ORIGIN: ${CORS_ORIGIN:?CORS_ORIGIN is required (explicit https:// origin)}
+      SSRF_ALLOW_PRIVATE_TARGETS: "false"
+      SSRF_ALLOWED_PORTS: ${SSRF_ALLOWED_PORTS:-80,443}
+      PROBE_MAX_REDIRECTS: ${PROBE_MAX_REDIRECTS:-5}
+      PROBE_MAX_RESPONSE_BYTES: ${PROBE_MAX_RESPONSE_BYTES:-0}
+      PROBE_MAX_RETRIES: ${PROBE_MAX_RETRIES:-1}
+      PROBE_RETRY_BACKOFF_MS: ${PROBE_RETRY_BACKOFF_MS:-1000}
+      WORKER_MAX_CONCURRENCY: ${WORKER_MAX_CONCURRENCY:-10}
+      SCHEDULER_TICK_MS: ${SCHEDULER_TICK_MS:-5000}
+      SCHEDULER_MAX_JITTER_MS: ${SCHEDULER_MAX_JITTER_MS:-10000}
+      PING_LOG_TTL_DAYS: ${PING_LOG_TTL_DAYS:-30}
+      ALERT_EMAIL: ${ALERT_EMAIL:-}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - nexpulse_data
+      - nexpulse_egress
+    logging: *prod-logging
+    mem_limit: 384m
+    cpus: 0.50
+
+  # ──────────────────────────────────────────────────────────
+  # Frontend — Localhost-bound for host Nginx reverse proxy + TLS
+  # ──────────────────────────────────────────────────────────
+  frontend:
+    image: ${IMAGE_REGISTRY:-nexpulse}/nexpulse-frontend:${IMAGE_TAG:?IMAGE_TAG is required (e.g., git SHA or release tag)}
+    container_name: nexpulse_prod_frontend
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+      - /var/cache/nginx:size=32m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - nexpulse_edge
+    logging: *prod-logging
+    mem_limit: 128m
+    cpus: 0.25
+
+# ──────────────────────────────────────────────────────────
+# Segmented Networks
+#   nexpulse_data   → internal: true (MongoDB has zero external routing)
+#   nexpulse_edge   → Frontend ↔ API reverse proxy + API DNS validation
+#   nexpulse_egress → Worker outbound HTTP/HTTPS probing only
+# ──────────────────────────────────────────────────────────
+networks:
+  nexpulse_data:
+    driver: bridge
+    internal: true
+  nexpulse_edge:
+    driver: bridge
+  nexpulse_egress:
+    driver: bridge
+
+# ──────────────────────────────────────────────────────────
+# Persistent MongoDB Volumes
+# ──────────────────────────────────────────────────────────
+volumes:
+  mongo_data:
+    driver: local
+  mongo_config:
+    driver: local
+

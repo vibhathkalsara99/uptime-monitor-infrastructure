@@ -1,30 +1,46 @@
 # ============================================================
-# Automated Server Uptime Monitor — Docker Compose
+# NexPulse — Local Development Docker Compose
 # ============================================================
 # Usage:
-#   docker-compose up -d          → Start all services in detached mode
-#   docker-compose down           → Stop & remove containers
-#   docker-compose down -v        → Stop, remove containers AND volumes
+#   docker compose up --build                → Build & start full stack (frontend on :8080)
+#   docker compose up -d --build             → Start full stack in detached mode
+#   docker compose up -d mongo mongo-express → Start database only (for local npm run dev)
+#   docker compose ps                        → Check service health
+#   docker compose logs -f api worker        → Tail API & worker logs
+#   docker compose down                      → Stop & remove containers (keeps DB data)
+#   docker compose down -v                   → Stop & delete containers + DB volumes
+# ============================================================
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 
 services:
   # ──────────────────────────────────────────────────────────
-  # MongoDB — Primary Database
+  # MongoDB — Primary Database (persistent named volumes)
   # ──────────────────────────────────────────────────────────
   mongo:
     image: mongo:7.0
-    container_name: uptime_monitor_mongo
+    container_name: nexpulse_mongo
     restart: unless-stopped
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-admin}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-secret}
-      MONGO_INITDB_DATABASE: uptime_monitor
+      MONGO_INITDB_DATABASE: ${MONGO_DB:-uptime_monitor}
     volumes:
       - mongo_data:/data/db
       - mongo_config:/data/configdb
+    networks:
+      - nexpulse_data
+    logging: *default-logging
+    mem_limit: 512m
+    cpus: 0.75
     healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -35,10 +51,10 @@ services:
   # ──────────────────────────────────────────────────────────
   mongo-express:
     image: mongo-express:latest
-    container_name: uptime_monitor_mongo_express
+    container_name: nexpulse_mongo_express
     restart: unless-stopped
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     environment:
       ME_CONFIG_MONGODB_ADMINUSERNAME: ${MONGO_ROOT_USER:-admin}
       ME_CONFIG_MONGODB_ADMINPASSWORD: ${MONGO_ROOT_PASSWORD:-secret}
@@ -47,6 +63,143 @@ services:
     depends_on:
       mongo:
         condition: service_healthy
+    networks:
+      - nexpulse_data
+    logging: *default-logging
+    mem_limit: 256m
+    cpus: 0.25
+
+  # ──────────────────────────────────────────────────────────
+  # Backend API — Express/TypeScript REST API
+  # ──────────────────────────────────────────────────────────
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: api
+    image: nexpulse-api:${IMAGE_TAG:-dev}
+    container_name: nexpulse_api
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:${API_PORT:-5000}:5000"
+    environment:
+      NODE_ENV: development
+      PORT: 5000
+      LOG_LEVEL: ${LOG_LEVEL:-debug}
+      SHUTDOWN_TIMEOUT_MS: ${SHUTDOWN_TIMEOUT_MS:-10000}
+      MONGO_URI: mongodb://${MONGO_ROOT_USER:-admin}:${MONGO_ROOT_PASSWORD:-secret}@mongo:27017/${MONGO_DB:-uptime_monitor}?authSource=admin
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080,http://localhost:5173}
+      SSRF_ALLOW_PRIVATE_TARGETS: ${SSRF_ALLOW_PRIVATE_TARGETS:-false}
+      SSRF_ALLOWED_PORTS: ${SSRF_ALLOWED_PORTS:-80,443}
+      PROBE_MAX_REDIRECTS: ${PROBE_MAX_REDIRECTS:-5}
+      PROBE_MAX_RESPONSE_BYTES: ${PROBE_MAX_RESPONSE_BYTES:-0}
+      PROBE_MAX_RETRIES: ${PROBE_MAX_RETRIES:-1}
+      PROBE_RETRY_BACKOFF_MS: ${PROBE_RETRY_BACKOFF_MS:-1000}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - nexpulse_data
+      - nexpulse_edge
+    logging: *default-logging
+    mem_limit: 512m
+    cpus: 0.50
+
+  # ──────────────────────────────────────────────────────────
+  # Monitoring Worker — Decoupled Scheduler & HTTP Probe Engine
+  # ──────────────────────────────────────────────────────────
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: worker
+    image: nexpulse-worker:${IMAGE_TAG:-dev}
+    container_name: nexpulse_worker
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      NODE_ENV: development
+      LOG_LEVEL: ${LOG_LEVEL:-debug}
+      SHUTDOWN_TIMEOUT_MS: ${SHUTDOWN_TIMEOUT_MS:-10000}
+      MONGO_URI: mongodb://${MONGO_ROOT_USER:-admin}:${MONGO_ROOT_PASSWORD:-secret}@mongo:27017/${MONGO_DB:-uptime_monitor}?authSource=admin
+      SSRF_ALLOW_PRIVATE_TARGETS: ${SSRF_ALLOW_PRIVATE_TARGETS:-false}
+      SSRF_ALLOWED_PORTS: ${SSRF_ALLOWED_PORTS:-80,443}
+      PROBE_MAX_REDIRECTS: ${PROBE_MAX_REDIRECTS:-5}
+      PROBE_MAX_RESPONSE_BYTES: ${PROBE_MAX_RESPONSE_BYTES:-0}
+      PROBE_MAX_RETRIES: ${PROBE_MAX_RETRIES:-1}
+      PROBE_RETRY_BACKOFF_MS: ${PROBE_RETRY_BACKOFF_MS:-1000}
+      WORKER_MAX_CONCURRENCY: ${WORKER_MAX_CONCURRENCY:-10}
+      SCHEDULER_TICK_MS: ${SCHEDULER_TICK_MS:-5000}
+      SCHEDULER_MAX_JITTER_MS: ${SCHEDULER_MAX_JITTER_MS:-10000}
+      PING_LOG_TTL_DAYS: ${PING_LOG_TTL_DAYS:-}
+      ALERT_EMAIL: ${ALERT_EMAIL:-}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - nexpulse_data
+      - nexpulse_egress
+    logging: *default-logging
+    mem_limit: 512m
+    cpus: 0.50
+
+  # ──────────────────────────────────────────────────────────
+  # Frontend — React SPA served via Unprivileged Nginx
+  # ──────────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: /api/monitors
+    image: nexpulse-frontend:${IMAGE_TAG:-dev}
+    container_name: nexpulse_frontend
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+      - /var/cache/nginx:size=32m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - nexpulse_edge
+    logging: *default-logging
+    mem_limit: 128m
+    cpus: 0.25
+
+# ──────────────────────────────────────────────────────────
+# Isolated Bridge Networks
+# ──────────────────────────────────────────────────────────
+networks:
+  nexpulse_data:
+    driver: bridge
+  nexpulse_edge:
+    driver: bridge
+  nexpulse_egress:
+    driver: bridge
 
 # ──────────────────────────────────────────────────────────
 # Named Volumes (persist data between container restarts)
